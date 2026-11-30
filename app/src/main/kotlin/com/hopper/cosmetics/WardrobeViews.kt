@@ -1,5 +1,8 @@
 package com.hopper.cosmetics
 
+import com.hopper.Slot
+import com.hopper.Cosmetic
+
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -20,6 +23,8 @@ import com.hopper.drawHopper
 import com.hopper.drawPillarDown
 import com.hopper.drawPillarUp
 import com.hopper.mix
+import com.hopper.drawSkyDecor
+import com.hopper.GOLD_COIN
 
 /*
  * The wardrobe's custom views. Each draws itself with preallocated Paints/RectF/Path and allocates nothing in draw().
@@ -129,7 +134,7 @@ class ItemTile(c: Context, val item: Cosmetic) : View(c) {
         val cx = box.centerX()
         val cy = box.centerY()
         when (item.slot) {
-            Slot.BODY -> drawHopper(c, cx - 2 * u, cy, 28 * u, 0f, item.color, item.accent, false, fill)
+            Slot.BODY -> drawHopper(c, cx - 2 * u, cy, 28 * u, 0f, item, null, false, fill)
             Slot.HAT -> if (item.hat == Hat.NONE) {
                 line.color = Palette.MUTED
                 line.strokeWidth = 4 * u
@@ -138,13 +143,14 @@ class ItemTile(c: Context, val item: Cosmetic) : View(c) {
                 line.pathEffect = null
             } else {
                 val hr = 38 * u
-                drawHat(c, cx - 0.1f * hr, cy + 1.3f * hr, hr, item.hat, item.color, item.accent, fill) // hat band centred
+                drawHat(c, cx - 0.1f * hr, cy + 1.3f * hr, hr, item, fill) // hat band centred
             }
             Slot.BACKGROUND -> {
                 r.set(cx - 38 * u, cy - 38 * u, cx + 38 * u, cy + 38 * u)
                 val save = c.save()
                 c.clipPath(sky)
                 c.drawColor(item.color)
+                drawSkyDecor(c, r.left, r.top, r.right, r.bottom - 16 * u, item, fill)
                 fill.color = mix(item.color, Palette.WHITE, 0.08f)
                 c.drawCircle(cx - 12 * u, r.bottom + 18 * u, 44 * u, fill)
                 fill.color = item.accent
@@ -153,11 +159,11 @@ class ItemTile(c: Context, val item: Cosmetic) : View(c) {
                 c.drawRect(r.left, r.bottom - 16 * u, r.right, r.bottom - 13 * u, fill)
                 c.restoreToCount(save)
             }
-            Slot.COIN -> drawCoin(c, cx, cy, 32 * u, item.color, item.accent, fill)
+            Slot.COIN -> drawCoin(c, cx, cy, 32 * u, item, fill)
             Slot.OBSTACLE -> {
                 val w = 30 * u
-                drawPillarDown(c, cx - w / 2, w, box.top + 14 * u, cy - 12 * u, 8 * u, item.color, item.accent, fill)
-                drawPillarUp(c, cx - w / 2, w, cy + 12 * u, box.bottom - 14 * u, 8 * u, item.color, item.accent, fill)
+                drawPillarDown(c, cx - w / 2, w, box.top + 14 * u, cy - 12 * u, 8 * u, item, fill)
+                drawPillarUp(c, cx - w / 2, w, cy + 12 * u, box.bottom - 14 * u, 8 * u, item, fill)
             }
         }
     }
@@ -184,7 +190,7 @@ class ItemTile(c: Context, val item: Cosmetic) : View(c) {
             c.drawLine(ix + px(4f), cy - px(1f), ix + px(4f), cy - px(4f), line)
             c.drawArc(ix - px(4f), cy - px(8f), ix + px(4f), cy, 180f, 180f, false, line)
         } else {
-            drawCoin(c, ix, cy, icon, Palette.SUN, Palette.SUN_DEEP, fill)
+            drawCoin(c, ix, cy, icon, GOLD_COIN, fill)
         }
         text.color = if (locked) Palette.MUTED else Palette.SUN
         c.drawText(price, ix + icon + px(4f), cy - (text.ascent() + text.descent()) / 2, text)
@@ -213,6 +219,7 @@ class PreviewScene(c: Context) : View(c) {
         val w = width.toFloat()
         val h = height.toFloat()
         c.drawColor(bg.color)
+        drawSkyDecor(c, 0f, 0f, w, h - 0.09f * h, bg, fill)
         fill.color = mix(bg.color, Palette.WHITE, 0.06f)
         oval.set(-0.2f * w, 0.78f * h, 1.4f * w, 1.6f * h)
         c.drawOval(oval, fill)
@@ -225,14 +232,16 @@ class PreviewScene(c: Context) : View(c) {
         val pw = 0.13f * w
         val px0 = 0.8f * w
         val cap = 0.3f * pw
-        drawPillarDown(c, px0, pw, 0f, 0.18f * h, cap, obstacle.color, obstacle.accent, fill)
-        drawPillarUp(c, px0, pw, 0.56f * h, ground, cap, obstacle.color, obstacle.accent, fill)
-        drawCoin(c, px0 + pw / 2, 0.37f * h, 0.45f * pw, coin.color, coin.accent, fill)
+        drawPillarDown(c, px0, pw, 0f, 0.18f * h, cap, obstacle, fill)
+        drawPillarUp(c, px0, pw, 0.56f * h, ground, cap, obstacle, fill)
+        drawCoin(c, px0 + pw / 2, 0.37f * h, 0.45f * pw, coin, fill)
 
         val r = minOf(0.25f * w, 0.19f * h)
-        drawHopper(c, 0.4f * w, 0.58f * h, r, -8f, body.color, body.accent, false, fill, hat.hat, hat.color, hat.accent)
+        drawHopper(c, 0.4f * w, 0.58f * h, r, -8f, body, hat, false, fill)
     }
 }
+
+private val ICON_PILLAR = Cosmetic("icon_pillar", Slot.OBSTACLE, "", 0, Palette.MINT, 0xFF4FB88C.toInt())
 
 /** Small picture for a slot's tab. [dot]: drawn on a round chip (label tabs); without it the picture fills the icon. */
 class SlotIcon(private val slot: Slot, private val size: Int, private val dot: Boolean) : Drawable() {
@@ -270,8 +279,8 @@ class SlotIcon(private val slot: Slot, private val size: Int, private val dot: B
                 path.lineTo(l + 0.75f * w, t); path.lineTo(l + w, t + h); path.close()
                 c.drawPath(path, p)
             }
-            Slot.COIN -> drawCoin(c, cx, cy, 13 * q, Palette.SUN, Palette.SUN_DEEP, p)
-            Slot.OBSTACLE -> drawPillarUp(c, cx - 8 * q, 16 * q, cy - 15 * q, cy + 15 * q, 4 * q, Palette.MINT, 0xFF4FB88C.toInt(), p)
+            Slot.COIN -> drawCoin(c, cx, cy, 13 * q, GOLD_COIN, p)
+            Slot.OBSTACLE -> drawPillarUp(c, cx - 8 * q, 16 * q, cy - 15 * q, cy + 15 * q, 4 * q, ICON_PILLAR, p)
         }
     }
 

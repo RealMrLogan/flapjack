@@ -18,10 +18,10 @@ import com.hopper.cosmetics.CoinBalance
 import com.hopper.cosmetics.CosmeticsActivity
 import com.hopper.cosmetics.PrefsProfileStore
 import com.hopper.cosmetics.Shop
-import com.hopper.cosmetics.Slot
+import com.hopper.Slot
 import com.hopper.cosmetics.SpriteView
 import com.hopper.dp
-import com.hopper.Hat
+import com.hopper.Cosmetic
 import com.hopper.drawHopper
 import com.hopper.pill
 import com.hopper.run.GameActivity
@@ -60,11 +60,8 @@ class MenuActivity : HopperActivity() {
     private lateinit var tagline: TextView
     private lateinit var buttons: LinearLayout
     private lateinit var column: LinearLayout
-    private var body = Palette.SUN
-    private var eye = Palette.INK
-    private var hat = Hat.NONE
-    private var hatColor = 0
-    private var hatAccent = 0
+    private var body: Cosmetic? = null
+    private var hat: Cosmetic? = null
     private var headW = 0f
     private var headH = 0f
     private var fitW = -1
@@ -77,7 +74,7 @@ class MenuActivity : HopperActivity() {
         // Drawn relative to the view height (176 dp at design size), so it scales with the column.
         hopper = SpriteView(this) { c, p ->
             val u = height / 176f // px per design dp: the view is 176 dp tall at design size
-            drawHopper(c, width / 2f, height - 60 * u, 52 * u, -12f, body, eye, false, p, hat, hatColor, hatAccent)
+            body?.let { drawHopper(c, width / 2f, height - 60 * u, 52 * u, -12f, it, hat, false, p) }
         }
         title = TextView(this).apply {
             text = "Hopper"; typeface = Fonts.displayBold; textSize = 128f; setTextColor(Palette.WHITE)
@@ -172,9 +169,9 @@ class MenuActivity : HopperActivity() {
         coins.show(shop.coins)
         val bg = shop.equipped(Slot.BACKGROUND)
         val obs = shop.equipped(Slot.OBSTACLE)
-        backdrop.setColors(bg.color, bg.accent, obs.color, obs.accent)
-        shop.equipped(Slot.BODY).let { body = it.color; eye = it.accent }
-        shop.equipped(Slot.HAT).let { hat = it.hat; hatColor = it.color; hatAccent = it.accent }
+        backdrop.setLooks(bg, obs)
+        body = shop.equipped(Slot.BODY)
+        hat = shop.equipped(Slot.HAT)
         hopper.invalidate()
     }
 

@@ -1,5 +1,7 @@
 package com.hopper.cosmetics
 
+import com.hopper.Slot
+
 import android.content.Context
 
 /** Adapter: the profile in SharedPreferences. */

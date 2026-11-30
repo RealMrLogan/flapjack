@@ -1,5 +1,8 @@
 package com.hopper.cosmetics
 
+import com.hopper.Slot
+import com.hopper.Cosmetic
+
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.TextUtils

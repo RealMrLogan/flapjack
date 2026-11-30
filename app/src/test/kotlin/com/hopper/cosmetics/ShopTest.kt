@@ -1,5 +1,7 @@
 package com.hopper.cosmetics
 
+import com.hopper.Slot
+
 import com.hopper.Hat
 
 import org.junit.Assert.assertEquals
@@ -24,6 +26,14 @@ class ShopTest {
     @Test fun onlyHatsHaveAHatShapeAndTheFreeHatIsNone() {
         for (c in Catalog.all) assertEquals(c.id, c.slot == Slot.HAT && c.price > 0, c.hat != Hat.NONE)
         assertEquals(Hat.NONE, Shop(MemoryStore()).equipped(Slot.HAT).hat)
+    }
+
+    @Test fun everySlotHasFifteenItemsSortedByPrice() {
+        for (s in Slot.entries) {
+            val prices = Catalog.all.filter { it.slot == s }.map { it.price }
+            assertEquals(s.title, 15, prices.size)
+            assertEquals(s.title, prices.sorted(), prices)
+        }
     }
 
     @Test fun newPlayerWearsTheDefaults() {

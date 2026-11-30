@@ -10,20 +10,15 @@ import android.view.View
 import com.hopper.Fonts
 import com.hopper.Palette
 import com.hopper.drawCoin
-import com.hopper.Hat
+import com.hopper.Cosmetic
+import com.hopper.drawSkyDecor
 import com.hopper.drawHopper
 import com.hopper.drawPillarDown
 import com.hopper.drawPillarUp
 import com.hopper.mix
 
-/** Colours the renderer needs; the game doesn't know where they come from. */
-class Skin(
-    val body: Int, val eye: Int,
-    val sky: Int, val ground: Int,
-    val coin: Int, val coinRim: Int,
-    val pipe: Int, val pipeCap: Int,
-    val hat: Hat = Hat.NONE, val hatColor: Int = 0, val hatAccent: Int = 0,
-)
+/** What the player is wearing; the game doesn't know where it comes from. */
+class Skin(val body: Cosmetic, val hat: Cosmetic, val background: Cosmetic, val coin: Cosmetic, val obstacle: Cosmetic)
 
 private fun paint(color: Int, face: Typeface? = null, center: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     this.color = color
@@ -59,7 +54,6 @@ fun fitCard(w: Float, h: Float, floor: Float): CardFit {
 }
 
 // Star dots from the design: x as a fraction of width, y and size in design px (800 tall).
-private val STARS = floatArrayOf(220 / 1280f, 120f, 2f, 600 / 1280f, 210f, 1.5f, 1180 / 1280f, 300f, 2f, 860 / 1280f, 90f, 1.5f)
 
 /**
  * Humble view: draws a [Run] and forwards taps. No bitmaps, no allocations per frame.
@@ -74,8 +68,8 @@ class GameView(
     private val onIdleChanged: (idle: Boolean) -> Unit,
 ) : View(c) {
     private val fill = paint(0)
-    private val hillFar = mix(skin.sky, Palette.WHITE, 0.06f)
-    private val hillNear = mix(skin.sky, Palette.WHITE, 0.12f)
+    private val hillFar = mix(skin.background.color, Palette.WHITE, 0.06f)
+    private val hillNear = mix(skin.background.color, Palette.WHITE, 0.12f)
     private val burst = paint(Palette.WHITE)
     private val score = paint(Palette.WHITE, Fonts.displayBold, center = true)
     private val ready = paint(Palette.WHITE, Fonts.displayBold, center = true)
@@ -222,14 +216,8 @@ class GameView(
     private fun draw(c: Canvas, r: Run) {
         val w = r.w
         val h = r.h
-        c.drawColor(skin.sky)
-
-        fill.color = Palette.MUTED
-        for (i in STARS.indices step 3) c.drawCircle(STARS[i] * w, STARS[i + 1] * s, STARS[i + 2] * s, fill)
-        fill.color = Palette.MOON
-        c.drawCircle(w - 200 * s, 170 * s, 40 * s, fill)
-        fill.color = skin.sky
-        c.drawCircle(w - 178 * s, 160 * s, 40 * s, fill)
+        c.drawColor(skin.background.color)
+        drawSkyDecor(c, 0f, 0f, w, r.groundY, skin.background, fill)
         fill.color = hillFar
         c.drawOval(hills[0], fill)
         c.drawOval(hills[1], fill)
@@ -241,19 +229,18 @@ class GameView(
             if (r.px[i] > w) continue
             val x = r.px[i]
             val top = r.gapTop[i]
-            drawPillarDown(c, x, r.pipeW, 0f, top, capH, skin.pipe, skin.pipeCap, fill)
-            drawPillarUp(c, x, r.pipeW, top + r.gap, r.groundY, capH, skin.pipe, skin.pipeCap, fill)
-            if (!r.coinTaken[i]) drawCoin(c, r.coinX(i), r.coinY[i], r.coinR, skin.coin, skin.coinRim, fill)
+            drawPillarDown(c, x, r.pipeW, 0f, top, capH, skin.obstacle, fill)
+            drawPillarUp(c, x, r.pipeW, top + r.gap, r.groundY, capH, skin.obstacle, fill)
+            if (!r.coinTaken[i]) drawCoin(c, r.coinX(i), r.coinY[i], r.coinR, skin.coin, fill)
         }
         fill.color = Palette.LINE
         c.drawRect(0f, r.groundY, w, h, fill)
-        fill.color = skin.ground
+        fill.color = skin.background.accent
         c.drawRect(0f, r.groundY + 6 * s, w, h, fill)
 
         // Nose up when rising: a flap (-0.75h/s) gives ~-25°, a long fall tips to 60°.
         val tilt = (r.vel / h * 40f).coerceIn(-25f, 60f)
-        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.body, skin.eye, r.phase == Phase.DEAD, fill,
-            skin.hat, skin.hatColor, skin.hatAccent) // hats are drawing only: collisions use r.radius
+        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.body, skin.hat, r.phase == Phase.DEAD, fill) // hats are drawing only: collisions use r.radius
 
         if (r.phase == Phase.DEAD && r.sinceDeath < BURST_S) {
             // Burst at the hit point: a flash that shrinks while a ring expands, both fading out.
@@ -276,7 +263,7 @@ class GameView(
         fill.alpha = 184 // 72%
         c.drawRoundRect(pill, pill.height() / 2, pill.height() / 2, fill)
         fill.alpha = 255
-        drawCoin(c, 57 * u, 51 * u, 15 * u, skin.coin, skin.coinRim, fill)
+        drawCoin(c, 57 * u, 51 * u, 15 * u, skin.coin, fill)
         c.drawText(coinText, 82 * u, hudBase, hud)
 
         if (r.phase == Phase.READY) shadowed(c, READY_TEXT, w / 2, readyBase, ready)
@@ -304,7 +291,7 @@ class GameView(
         c.drawText(scoreText, scoreX, statBase[0], stat)
         // Coin icon 34 + gap 10 + "+n", centred as a group.
         val start = coinsX - (44 * cu + resultW) / 2
-        drawCoin(c, start + 17 * cu, resultCoinY, 17 * cu, skin.coin, skin.coinRim, fill)
+        drawCoin(c, start + 17 * cu, resultCoinY, 17 * cu, skin.coin, fill)
         stat.color = Palette.SUN
         c.drawText(resultText, start + 44 * cu + resultW / 2, statBase[1], stat)
 

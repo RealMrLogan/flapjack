@@ -6,7 +6,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
 import com.hopper.Palette
+import com.hopper.Cosmetic
 import com.hopper.drawPillarDown
+import com.hopper.drawSkyDecor
 import com.hopper.drawPillarUp
 import com.hopper.mix
 
@@ -18,15 +20,13 @@ import com.hopper.mix
 class MenuBackdrop(c: Context) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
-    private var sky = Palette.SKY
-    private var ground = Palette.INK
-    private var pillar = Palette.MINT
-    private var cap = Palette.MINT
+    private var bg: Cosmetic? = null
+    private var obstacle: Cosmetic? = null
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
-    fun setColors(sky: Int, ground: Int, pillar: Int, cap: Int) {
-        this.sky = sky; this.ground = ground; this.pillar = pillar; this.cap = cap
+    fun setLooks(bg: Cosmetic, obstacle: Cosmetic) {
+        this.bg = bg; this.obstacle = obstacle
         invalidate()
     }
 
@@ -43,16 +43,11 @@ class MenuBackdrop(c: Context) : View(c) {
     override fun onDraw(c: Canvas) {
         s = height / 800f
         sx = minOf(s, width / 500f) // 500: tablet portrait (800 dp wide) still gets the full height scale
+        val bg = bg ?: return
+        val obstacle = obstacle ?: return
+        val sky = bg.color
         c.drawColor(sky)
-
-        p.color = Palette.MUTED
-        star(c, 142f, 92f, 2f); star(c, 361.5f, 181.5f, 1.5f); star(c, 982f, 122f, 2f)
-        star(c, 1151.5f, 241.5f, 1.5f); star(c, 761.5f, 61.5f, 1.5f)
-
-        p.color = Palette.MOON
-        c.drawCircle(x(1088f), 118 * s, 48 * sx, p)
-        p.color = sky
-        c.drawCircle(x(1114f), 106 * s, 48 * sx, p)
+        drawSkyDecor(c, 0f, 0f, width.toFloat(), 704 * s, bg, p)
 
         p.color = mix(sky, Palette.WHITE, 0.06f)
         hill(c, -200f, 520f, 760f, 520f)
@@ -60,18 +55,17 @@ class MenuBackdrop(c: Context) : View(c) {
         p.color = mix(sky, Palette.WHITE, 0.12f)
         hill(c, 260f, 590f, 820f, 420f)
 
-        drawPillarDown(c, x(70f), 120 * sx, -20 * s, 280 * s, 22 * s, pillar, cap, p)
-        drawPillarUp(c, x(70f), 120 * sx, 500 * s, height.toFloat(), 22 * s, pillar, cap, p)
-        drawPillarDown(c, x(1090f), 120 * sx, -20 * s, 180 * s, 22 * s, pillar, cap, p)
-        drawPillarUp(c, x(1090f), 120 * sx, 410 * s, height.toFloat(), 22 * s, pillar, cap, p)
+        drawPillarDown(c, x(70f), 120 * sx, -20 * s, 280 * s, 22 * s, obstacle, p)
+        drawPillarUp(c, x(70f), 120 * sx, 500 * s, height.toFloat(), 22 * s, obstacle, p)
+        drawPillarDown(c, x(1090f), 120 * sx, -20 * s, 180 * s, 22 * s, obstacle, p)
+        drawPillarUp(c, x(1090f), 120 * sx, 410 * s, height.toFloat(), 22 * s, obstacle, p)
 
-        p.color = ground
+        p.color = bg.accent
         c.drawRect(0f, 704 * s, width.toFloat(), height.toFloat(), p)
         p.color = Palette.LINE
         c.drawRect(0f, 704 * s, width.toFloat(), 710 * s, p)
     }
 
-    private fun star(c: Canvas, cx: Float, cy: Float, rad: Float) = c.drawCircle(x(cx), cy * s, rad * sx, p)
 
     private fun hill(c: Canvas, left: Float, top: Float, w: Float, h: Float) {
         val mid = left + w / 2

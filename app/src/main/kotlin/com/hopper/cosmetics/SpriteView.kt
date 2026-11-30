@@ -11,6 +11,7 @@ import android.widget.TextView
 import com.hopper.Fonts
 import com.hopper.Palette
 import com.hopper.dp
+import com.hopper.GOLD_COIN
 import com.hopper.drawCoin
 import android.view.View
 
@@ -32,7 +33,7 @@ class CoinBalance(c: Context) : LinearLayout(c) {
         gravity = Gravity.CENTER_VERTICAL
         background = GradientDrawable().apply { cornerRadius = c.dp(999).toFloat(); setColor(Palette.INK); setStroke(c.dp(2), Palette.LINE) }
         setPadding(c.dp(12), c.dp(10), c.dp(20), c.dp(10))
-        addView(SpriteView(c) { cv, p -> drawCoin(cv, width / 2f, height / 2f, width / 2f, Palette.SUN, Palette.SUN_DEEP, p) },
+        addView(SpriteView(c) { cv, p -> drawCoin(cv, width / 2f, height / 2f, width / 2f, GOLD_COIN, p) },
             LayoutParams(c.dp(32), c.dp(32)).apply { marginEnd = c.dp(10) })
         addView(count)
     }

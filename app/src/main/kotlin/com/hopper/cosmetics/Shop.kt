@@ -1,5 +1,8 @@
 package com.hopper.cosmetics
 
+import com.hopper.Slot
+import com.hopper.Cosmetic
+
 /** Everything the player keeps between runs. */
 data class Profile(
     val coins: Int = 0,

@@ -52,7 +52,7 @@ class IconDrawable(private val icon: Icon, private val color: Int, private val s
             }
             Icon.COIN -> {
                 p.style = Paint.Style.FILL
-                drawCoin(c, x + 12 * u, y + 12 * u, 10 * u, Palette.SUN, Palette.SUN_DEEP, p)
+                drawCoin(c, x + 12 * u, y + 12 * u, 10 * u, GOLD_COIN, p)
             }
             Icon.LOCK -> {
                 p.style = Paint.Style.STROKE

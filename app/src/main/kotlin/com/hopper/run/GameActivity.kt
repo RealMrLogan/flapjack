@@ -13,7 +13,7 @@ import com.hopper.dp
 import com.hopper.pill
 import com.hopper.cosmetics.PrefsProfileStore
 import com.hopper.cosmetics.Shop
-import com.hopper.cosmetics.Slot
+import com.hopper.Slot
 
 /** Composition root for a run: the only place that knows both the game and the cosmetics. */
 class GameActivity : HopperActivity() {
@@ -34,17 +34,7 @@ class GameActivity : HopperActivity() {
     }
 }
 
-private fun Shop.skin(): Skin {
-    val character = equipped(Slot.BODY)
-    val hat = equipped(Slot.HAT)
-    val background = equipped(Slot.BACKGROUND)
-    val coin = equipped(Slot.COIN)
-    val obstacle = equipped(Slot.OBSTACLE)
-    return Skin(
-        body = character.color, eye = character.accent,
-        hat = hat.hat, hatColor = hat.color, hatAccent = hat.accent,
-        sky = background.color, ground = background.accent,
-        coin = coin.color, coinRim = coin.accent,
-        pipe = obstacle.color, pipeCap = obstacle.accent,
-    )
-}
+private fun Shop.skin() = Skin(
+    body = equipped(Slot.BODY), hat = equipped(Slot.HAT), background = equipped(Slot.BACKGROUND),
+    coin = equipped(Slot.COIN), obstacle = equipped(Slot.OBSTACLE),
+)
