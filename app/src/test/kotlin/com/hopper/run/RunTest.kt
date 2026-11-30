@@ -105,3 +105,19 @@ class RunLookTest {
         assertTrue(r.hatLift < floating / 2) // flapped: settling back down
     }
 }
+
+class RunTiltTest {
+    @Test fun tiltEasesInsteadOfSnappingOnATap() {
+        val r = Run(1280f, 800f, kotlin.random.Random(1)).also { r -> for (i in 0 until r.n) r.px[i] = 1e6f + i * 1e3f }
+        r.tap()
+        repeat(45) { r.step(1 / 60f) } // well into the fall: nose down
+        val falling = r.tiltDeg
+        assertTrue(falling > 20f)
+        r.tap()
+        r.step(1 / 60f)
+        assertTrue(r.tiltDeg > 0f)           // one frame after the tap: still turning, not snapped to -25
+        assertTrue(r.tiltDeg < falling)
+        repeat(20) { r.step(1 / 60f) }
+        assertTrue(r.tiltDeg < 0f)           // a third of a second later: nose up
+    }
+}

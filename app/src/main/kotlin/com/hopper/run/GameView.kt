@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
 import com.hopper.Fonts
@@ -106,6 +107,10 @@ class GameView(
     private var againBase = 0f
 
     private var lastNs = 0L
+    // Frames are paced by the display's vsync timestamp, not by when onDraw happens to run: steady steps,
+    // so the character moves the same distance every frame instead of jittering with draw timing.
+    private var vsyncNs = 0L
+    private val nextFrame = Choreographer.FrameCallback { t -> vsyncNs = t; invalidate() }
     // Strings are rebuilt only when their number changes.
     private var shownScore = -1
     private var scoreText = ""
@@ -193,10 +198,15 @@ class GameView(
 
     override fun performClick() = super.performClick()
 
+    override fun onDetachedFromWindow() {
+        Choreographer.getInstance().removeFrameCallback(nextFrame)
+        super.onDetachedFromWindow()
+    }
+
     override fun onDraw(c: Canvas) {
-        val now = System.nanoTime()
-        // clamp: no tunnelling after a stall/resume
-        val dt = if (lastNs == 0L) 0f else minOf((now - lastNs) / 1e9f, 1 / 30f)
+        val now = if (vsyncNs != 0L) vsyncNs else System.nanoTime() // first frame after a tap: no vsync stamp yet
+        // clamp: no tunnelling after a stall/resume, no negative step when switching to vsync time
+        val dt = if (lastNs == 0L) 0f else ((now - lastNs) / 1e9f).coerceIn(0f, 1 / 30f)
         lastNs = now
         val wasPlaying = run.phase == Phase.PLAYING
         run.step(dt)
@@ -210,7 +220,7 @@ class GameView(
 
         // Only animate while something moves; idle screens cost nothing on battery.
         val nowIdle = !(run.phase == Phase.PLAYING || (run.phase == Phase.DEAD && !run.canRestart))
-        if (nowIdle) lastNs = 0L else postInvalidateOnAnimation()
+        if (nowIdle) { lastNs = 0L; vsyncNs = 0L } else Choreographer.getInstance().postFrameCallback(nextFrame)
         if (nowIdle != idle) {
             idle = nowIdle
             post { onIdleChanged(nowIdle) } // not mid-draw: the listener changes other views
@@ -242,9 +252,7 @@ class GameView(
         fill.color = skin.background.accent
         c.drawRect(0f, r.groundY + 6 * s, w, h, fill)
 
-        // Nose up when rising: a flap (-0.75h/s) gives ~-25°, a long fall tips to 60°.
-        val tilt = (r.vel / h * 40f).coerceIn(-25f, 60f)
-        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.outfit, r.phase == Phase.DEAD, fill,
+        drawHopper(c, r.birdX, r.birdY, r.radius, r.tiltDeg, skin.outfit, r.phase == Phase.DEAD, fill,
             wingLiftDeg = r.wingLiftDeg, hatLift = HAT_FLOAT_R * r.hatLift) // drawing only: collisions use r.radius
 
         if (r.phase == Phase.DEAD && r.sinceDeath < BURST_S) {
