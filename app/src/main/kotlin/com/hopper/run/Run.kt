@@ -41,7 +41,7 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
 
     val birdX = w * 0.3f
     var birdY = 0f; private set
-    private var vel = 0f
+    var vel = 0f; private set // px/s, + is down; the view tilts by it
     var phase = Phase.READY; private set
     var score = 0; private set
     var coins = 0; private set

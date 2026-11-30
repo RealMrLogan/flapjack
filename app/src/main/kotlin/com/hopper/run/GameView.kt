@@ -3,27 +3,40 @@ package com.hopper.run
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
+import com.hopper.Fonts
+import com.hopper.Palette
+import com.hopper.drawCoin
+import com.hopper.drawHopper
+import com.hopper.drawPillarDown
+import com.hopper.drawPillarUp
+import com.hopper.mix
 
 /** Colours the renderer needs; the game doesn't know where they come from. */
 class Skin(
     val body: Int, val eye: Int,
     val sky: Int, val ground: Int,
-    val coin: Int, val coinShine: Int,
+    val coin: Int, val coinRim: Int,
     val pipe: Int, val pipeCap: Int,
 )
 
-private const val WHITE = 0xFFFFFFFF.toInt()
-private const val DIM = 0x99000000.toInt()
+private fun paint(color: Int, face: Typeface? = null, center: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    this.color = color
+    if (face != null) typeface = face
+    if (center) textAlign = Paint.Align.CENTER
+}
 
-private fun paint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+// Star dots from the design: x as a fraction of width, y and size in design px (800 tall).
+private val STARS = floatArrayOf(220 / 1280f, 120f, 2f, 600 / 1280f, 210f, 1.5f, 1180 / 1280f, 300f, 2f, 860 / 1280f, 90f, 1.5f)
 
 /**
  * Humble view: draws a [Run] and forwards taps. No bitmaps, no allocations per frame.
  * [onRunOver] gets the coins collected, once per run.
  * [onIdleChanged] says when the game is waiting for a tap (ready / result shown), so screen buttons can show.
+ * Layout is the 1280×800 design scaled by [s] = h/800.
  */
 class GameView(
     c: Context,
@@ -31,33 +44,78 @@ class GameView(
     private val onRunOver: (coins: Int) -> Unit,
     private val onIdleChanged: (idle: Boolean) -> Unit,
 ) : View(c) {
-    private val ground = paint(skin.ground)
-    private val pipe = paint(skin.pipe)
-    private val cap = paint(skin.pipeCap)
-    private val coin = paint(skin.coin)
-    private val shine = paint(skin.coinShine)
-    private val body = paint(skin.body)
-    private val eye = paint(skin.eye)
-    private val burst = paint(WHITE)
-    private val big = paint(WHITE).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val msg = paint(WHITE).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val hud = paint(WHITE).apply { typeface = Typeface.DEFAULT_BOLD }
+    private val fill = paint(0)
+    private val hillFar = mix(skin.sky, Palette.WHITE, 0.06f)
+    private val hillNear = mix(skin.sky, Palette.WHITE, 0.12f)
+    private val burst = paint(Palette.WHITE)
+    private val score = paint(Palette.WHITE, Fonts.displayBold, center = true)
+    private val ready = paint(Palette.WHITE, Fonts.displayBold, center = true)
+    private val hud = paint(Palette.WHITE, Fonts.display)
+    private val title = paint(Palette.WHITE, Fonts.displayBold, center = true)
+    private val label = paint(Palette.MUTED, Fonts.bodyHeavy, center = true).apply { letterSpacing = 1.5f / 16 }
+    private val stat = paint(Palette.WHITE, Fonts.displayBold, center = true)
+    private val again = paint(Palette.CORAL, Fonts.display, center = true)
+    private val border = paint(Palette.LINE).apply { style = Paint.Style.STROKE }
+    private val fm = Paint.FontMetrics()
+
+    private val hills = arrayOf(RectF(), RectF(), RectF())
+    private val pill = RectF()
+    private val card = RectF()
+    private val tile = RectF()
 
     private lateinit var run: Run
+    private var s = 1f
+    private var scoreBase = 0f
+    private var readyBase = 0f
+    private var hudBase = 0f
+    private var titleBase = 0f
+    private var labelBase = 0f
+    private var statBase = 0f
+    private var againBase = 0f
+
     private var lastNs = 0L
     // Strings are rebuilt only when their number changes.
     private var shownScore = -1
     private var scoreText = ""
     private var shownCoins = -1
     private var coinText = ""
+    private var coinTextW = 0f
     private var resultText = ""
+    private var resultW = 0f
     private var idle = true
 
     override fun onSizeChanged(nw: Int, nh: Int, ow: Int, oh: Int) {
         run = Run(nw.toFloat(), nh.toFloat())
-        big.textSize = 0.08f * nh
-        msg.textSize = 0.05f * nh
-        hud.textSize = 0.045f * nh
+        s = nh / 800f
+        val fx = nw / 1280f
+        hills[0].set(-300 * fx, 500 * s, -300 * fx + 900 * s, 1100 * s)
+        hills[1].set(640 * fx, 540 * s, 640 * fx + 860 * s, 1060 * s)
+        hills[2].set(200 * fx, 610 * s, 200 * fx + 760 * s, 1010 * s)
+        score.textSize = 104 * s
+        ready.textSize = 64 * s
+        hud.textSize = 26 * s
+        title.textSize = 64 * s
+        label.textSize = 16 * s
+        stat.textSize = 56 * s
+        again.textSize = 28 * s
+        border.strokeWidth = 2 * s
+        scoreBase = baseline(score, 36f, 104f)
+        readyBase = baseline(ready, 36f, 104f)
+        hudBase = baseline(hud, 28f, 46f)
+        // Result card stack (design top 170): padding 40, title 64, gap 28, tile (18 + 22 + 4 + 59 + 18), gap 28, line 34, padding 36.
+        card.set(nw / 2f - 250 * s, 170 * s, nw / 2f + 250 * s, 529 * s)
+        titleBase = baseline(title, 212f, 64f)
+        labelBase = baseline(label, 322f, 22f)
+        statBase = baseline(stat, 348f, 59f)
+        againBase = baseline(again, 453f, 34f)
+        shownCoins = -1 // re-measure at the new text size
+        if (resultText.isNotEmpty()) resultW = stat.measureText(resultText)
+    }
+
+    /** Baseline that centres [p]'s text in a design-px line box starting at [top]. */
+    private fun baseline(p: Paint, top: Float, lineH: Float): Float {
+        p.getFontMetrics(fm)
+        return (top + lineH / 2) * s - (fm.ascent + fm.descent) / 2
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -79,7 +137,8 @@ class GameView(
         val wasPlaying = run.phase == Phase.PLAYING
         run.step(dt)
         if (wasPlaying && run.phase == Phase.DEAD) {
-            resultText = if (run.coins == 1) "+1 coin" else "+${run.coins} coins"
+            resultText = "+${run.coins}"
+            resultW = stat.measureText(resultText)
             onRunOver(run.coins)
         }
 
@@ -98,26 +157,36 @@ class GameView(
         val w = r.w
         val h = r.h
         c.drawColor(skin.sky)
-        val capH = 0.03f * h
+
+        fill.color = Palette.MUTED
+        for (i in STARS.indices step 3) c.drawCircle(STARS[i] * w, STARS[i + 1] * s, STARS[i + 2] * s, fill)
+        fill.color = Palette.MOON
+        c.drawCircle(w - 200 * s, 170 * s, 40 * s, fill)
+        fill.color = skin.sky
+        c.drawCircle(w - 178 * s, 160 * s, 40 * s, fill)
+        fill.color = hillFar
+        c.drawOval(hills[0], fill)
+        c.drawOval(hills[1], fill)
+        fill.color = hillNear
+        c.drawOval(hills[2], fill)
+
+        val capH = 22 * s
         for (i in 0 until r.n) {
             if (r.px[i] > w) continue
             val x = r.px[i]
             val top = r.gapTop[i]
-            val bot = top + r.gap
-            c.drawRect(x, 0f, x + r.pipeW, top - capH, pipe)
-            c.drawRect(x, top - capH, x + r.pipeW, top, cap)
-            c.drawRect(x, bot, x + r.pipeW, bot + capH, cap)
-            c.drawRect(x, bot + capH, x + r.pipeW, r.groundY, pipe)
-            if (!r.coinTaken[i]) {
-                val cx = r.coinX(i)
-                c.drawCircle(cx, r.coinY[i], r.coinR, coin)
-                c.drawCircle(cx - r.coinR * 0.3f, r.coinY[i] - r.coinR * 0.3f, r.coinR * 0.35f, shine)
-            }
+            drawPillarDown(c, x, r.pipeW, 0f, top, capH, skin.pipe, skin.pipeCap, fill)
+            drawPillarUp(c, x, r.pipeW, top + r.gap, r.groundY, capH, skin.pipe, skin.pipeCap, fill)
+            if (!r.coinTaken[i]) drawCoin(c, r.coinX(i), r.coinY[i], r.coinR, skin.coin, skin.coinRim, fill)
         }
-        c.drawRect(0f, r.groundY, w, h, ground)
+        fill.color = Palette.LINE
+        c.drawRect(0f, r.groundY, w, h, fill)
+        fill.color = skin.ground
+        c.drawRect(0f, r.groundY + 6 * s, w, h, fill)
 
-        c.drawCircle(r.birdX, r.birdY, r.radius, body)
-        c.drawCircle(r.birdX + r.radius * 0.4f, r.birdY - r.radius * 0.3f, r.radius * 0.22f, eye)
+        // Nose up when rising: a flap (-0.75h/s) gives ~-25°, a long fall tips to 60°.
+        val tilt = (r.vel / h * 40f).coerceIn(-25f, 60f)
+        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.body, skin.eye, r.phase == Phase.DEAD, fill)
 
         if (r.phase == Phase.DEAD && r.sinceDeath < BURST_S) {
             // Burst at the hit point: a flash that shrinks while a ring expands, both fading out.
@@ -131,15 +200,61 @@ class GameView(
         }
 
         if (r.score != shownScore) { shownScore = r.score; scoreText = r.score.toString() }
-        if (r.coins != shownCoins) { shownCoins = r.coins; coinText = r.coins.toString() }
-        c.drawText(if (r.phase == Phase.READY) "Tap to fly" else scoreText, w / 2, h * 0.15f, big)
-        c.drawCircle(h * 0.05f, h * 0.065f, r.coinR, coin)
-        c.drawText(coinText, h * 0.085f, h * 0.08f, hud)
+        if (r.coins != shownCoins) { shownCoins = r.coins; coinText = r.coins.toString(); coinTextW = hud.measureText(coinText) }
+        if (r.canRestart) { result(c, w); return }
 
-        if (r.canRestart) {
-            c.drawColor(DIM)
-            c.drawText(resultText, w / 2, h * 0.42f, msg)
-            c.drawText("Tap to restart", w / 2, h * 0.52f, msg)
+        // Coin pill: padding 8/18/8/10, coin 30, gap 10.
+        pill.set(32 * s, 28 * s, 32 * s + 68 * s + coinTextW, 74 * s)
+        fill.color = Palette.INK
+        fill.alpha = 184 // 72%
+        c.drawRoundRect(pill, pill.height() / 2, pill.height() / 2, fill)
+        fill.alpha = 255
+        drawCoin(c, 57 * s, 51 * s, 15 * s, skin.coin, skin.coinRim, fill)
+        c.drawText(coinText, 82 * s, hudBase, hud)
+
+        if (r.phase == Phase.READY) shadowed(c, "Tap to fly", w / 2, readyBase, ready)
+        else shadowed(c, scoreText, w / 2, scoreBase, score)
+    }
+
+    private fun result(c: Canvas, w: Float) {
+        c.drawColor(Palette.DIM)
+        val k = 36 * s
+        fill.color = Palette.PANEL_SHADOW
+        card.offset(0f, 10 * s)
+        c.drawRoundRect(card, k, k, fill)
+        card.offset(0f, -10 * s)
+        fill.color = Palette.PANEL
+        c.drawRoundRect(card, k, k, fill)
+        c.drawRoundRect(card, k, k, border)
+
+        c.drawText("Bonk!", w / 2, titleBase, title)
+        // Two tiles 200 wide, gap 16, inside 40 padding.
+        val left = card.left + 42 * s
+        for (i in 0..1) {
+            val x = left + i * 216 * s
+            tile.set(x, 304 * s, x + 200 * s, 425 * s)
+            fill.color = Palette.INK
+            c.drawRoundRect(tile, 22 * s, 22 * s, fill)
+            c.drawText(if (i == 0) "SCORE" else "COINS", tile.centerX(), labelBase, label)
         }
+        val scoreX = left + 100 * s
+        stat.color = Palette.WHITE
+        c.drawText(scoreText, scoreX, statBase, stat)
+        // Coin icon 34 + gap 10 + "+n", centred as a group.
+        val coinsX = left + 316 * s
+        val start = coinsX - (44 * s + resultW) / 2
+        drawCoin(c, start + 17 * s, (348 + 29.5f) * s, 17 * s, skin.coin, skin.coinRim, fill)
+        stat.color = Palette.SUN
+        c.drawText(resultText, start + 44 * s + resultW / 2, statBase, stat)
+
+        c.drawText("Tap anywhere to fly again", w / 2, againBase, again)
+    }
+
+    /** Text with a solid ink drop shadow 6 design px down (no setShadowLayer: it's slow). */
+    private fun shadowed(c: Canvas, text: String, x: Float, y: Float, p: Paint) {
+        p.color = Palette.INK
+        c.drawText(text, x, y + 6 * s, p)
+        p.color = Palette.WHITE
+        c.drawText(text, x, y, p)
     }
 }
