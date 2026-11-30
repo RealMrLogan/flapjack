@@ -111,16 +111,15 @@ class CosmeticsActivity : HopperActivity() {
             }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { topMargin = dp(14); marginEnd = dp(14) })
         }
         val action = Button(this).apply {
-            var sp = 22
             when {
                 equipped -> { text = "Equipped"; pill(ButtonStyle.EQUIPPED); isEnabled = false }
                 shop.owns(c) -> { text = "Equip"; pill(ButtonStyle.SECONDARY); setOnClickListener { shop.equip(c); render() } }
                 shop.coins >= c.price -> { text = "Buy · ${c.price}"; pill(ButtonStyle.PRIMARY); setOnClickListener { shop.buy(c); render() } }
-                else -> { text = "${c.price} · need ${c.price - shop.coins} more"; pill(ButtonStyle.LOCKED); isEnabled = false; sp = 20 }
+                else -> { text = "${c.price} coins"; pill(ButtonStyle.LOCKED); isEnabled = false }
             }
             maxLines = 1
             setPadding(dp(8), 0, dp(8), paddingBottom) // narrow cards: keep the lip, give the text room
-            setAutoSizeTextTypeUniformWithConfiguration(12, sp, 1, TypedValue.COMPLEX_UNIT_SP)
+            setAutoSizeTextTypeUniformWithConfiguration(12, 22, 1, TypedValue.COMPLEX_UNIT_SP)
         }
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
