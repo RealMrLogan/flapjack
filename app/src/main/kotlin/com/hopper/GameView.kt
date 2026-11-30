@@ -34,6 +34,14 @@ fun hits(cx: Float, cy: Float, r: Float, px: Float, pw: Float, gapTop: Float, ga
     return dyTop * dyTop < r2 || dyBot * dyBot < r2
 }
 
+/** Point on the pipe closest to the ball centre: where the hit happened. Writes into out[0..1]. */
+fun contact(cx: Float, cy: Float, px: Float, pw: Float, gapTop: Float, gapBot: Float, out: FloatArray) {
+    out[0] = cx.coerceIn(px, px + pw)
+    out[1] = if (cy < (gapTop + gapBot) / 2) minOf(cy, gapTop) else maxOf(cy, gapBot)
+}
+
+private const val BURST_NS = 400_000_000L
+
 /** Whole game in one hardware-accelerated View: no bitmaps, no allocations per frame. */
 class GameView(c: Context) : View(c) {
     private val sky = paint(0xFF1E2A44.toInt())
@@ -45,6 +53,8 @@ class GameView(c: Context) : View(c) {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
     }
+    private val burst = paint(0xFFFFFFFF.toInt())
+    private val hit = FloatArray(2) // collision point, shown by the burst
 
     private val px = FloatArray(N)
     private val gapTop = FloatArray(N)
@@ -90,13 +100,17 @@ class GameView(c: Context) : View(c) {
     override fun performClick() = super.performClick()
 
     private fun update(dt: Float) {
-        if (state == READY) return
+        if (state != PLAYING) return // dead = frozen in place
         val groundY = GROUND * h
         val r = RADIUS * h
         vel += GRAVITY * h * dt
         birdY = maxOf(r, birdY + vel * dt)
-        if (birdY + r >= groundY) { birdY = groundY - r; die() }
-        if (state == DEAD) return
+        if (birdY + r >= groundY) {
+            birdY = groundY - r
+            hit[0] = birdX; hit[1] = groundY
+            die()
+            return
+        }
 
         val pw = PIPE_W * h
         val gap = GAP * h
@@ -104,15 +118,17 @@ class GameView(c: Context) : View(c) {
             px[i] -= SPEED * h * dt
             if (px[i] + pw < 0) respawn(i, px[i] + N * SPACING * h)
             if (!passed[i] && px[i] + pw < birdX) { passed[i] = true; scoreText = (++score).toString() }
-            if (hits(birdX, birdY, r, px[i], pw, gapTop[i], gapTop[i] + gap)) die()
+            if (hits(birdX, birdY, r, px[i], pw, gapTop[i], gapTop[i] + gap)) {
+                contact(birdX, birdY, px[i], pw, gapTop[i], gapTop[i] + gap, hit)
+                die()
+                return
+            }
         }
     }
 
     private fun die() {
-        if (state == DEAD) return
         state = DEAD
         deadAtNs = System.nanoTime()
-        if (vel < 0) vel = 0f
     }
 
     override fun onDraw(c: Canvas) {
@@ -135,6 +151,16 @@ class GameView(c: Context) : View(c) {
         c.drawRect(0f, groundY, w, h, ground)
         c.drawCircle(birdX, birdY, r, body)
         c.drawCircle(birdX + r * 0.4f, birdY - r * 0.3f, r * 0.22f, eye)
+        if (state == DEAD && now - deadAtNs < BURST_NS) {
+            // Burst at the hit point: a flash that shrinks while a ring expands, both fading out.
+            val t = (now - deadAtNs).toFloat() / BURST_NS
+            burst.alpha = (255 * (1 - t)).toInt()
+            burst.style = Paint.Style.FILL
+            c.drawCircle(hit[0], hit[1], r * 0.8f * (1 - t), burst)
+            burst.style = Paint.Style.STROKE
+            burst.strokeWidth = r * 0.3f
+            c.drawCircle(hit[0], hit[1], r * (0.5f + 2.5f * t), burst)
+        }
         c.drawText(if (state == READY) "TAP" else scoreText, w / 2, h * 0.15f, text)
 
         postInvalidateOnAnimation() // vsync-paced loop; stops by itself when the activity isn't visible

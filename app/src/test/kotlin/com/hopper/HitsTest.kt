@@ -1,5 +1,6 @@
 package com.hopper
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,4 +13,14 @@ class HitsTest {
     @Test fun clearBeforePipe() = assertFalse(hits(80f, 100f, 10f, 100f, 50f, 200f, 300f))
     @Test fun grazesCorner() = assertTrue(hits(95f, 195f, 10f, 100f, 50f, 200f, 300f))
     @Test fun missesCornerDiagonally() = assertFalse(hits(92f, 208f, 10f, 100f, 50f, 200f, 300f))
+}
+
+class ContactTest {
+    private val out = FloatArray(2)
+    private fun at(cx: Float, cy: Float): List<Float> { contact(cx, cy, 100f, 50f, 200f, 300f, out); return out.toList() }
+
+    @Test fun cornerOfTopPipe() = assertEquals(listOf(100f, 200f), at(95f, 205f))
+    @Test fun underTopPipe() = assertEquals(listOf(125f, 200f), at(125f, 205f))
+    @Test fun onTopOfBottomPipe() = assertEquals(listOf(125f, 300f), at(125f, 295f))
+    @Test fun sideOfTopPipe() = assertEquals(listOf(100f, 150f), at(92f, 150f))
 }
