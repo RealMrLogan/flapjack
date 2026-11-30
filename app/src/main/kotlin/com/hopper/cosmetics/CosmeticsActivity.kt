@@ -181,7 +181,7 @@ class CosmeticsActivity : HopperActivity() {
         for (chunk in Slot.entries.chunked(perRow)) {
             val row = LinearLayout(this)
             for ((i, s) in chunk.withIndex()) {
-                val icon = SlotIcon(s, dp(30))
+                val icon = SlotIcon(dp(36))
                 icons += icon
                 val tab = ImageButton(this).apply {
                     setImageDrawable(icon); scaleType = ImageView.ScaleType.CENTER; contentDescription = s.title; stateListAnimator = null
@@ -202,7 +202,6 @@ class CosmeticsActivity : HopperActivity() {
             val tab = tabs[s.ordinal]
             tab.background = pillBackground(style)
             tab.isSelected = on // TalkBack says "selected"
-            icons[s.ordinal].on = on
         }
     }
 
@@ -224,6 +223,8 @@ class CosmeticsActivity : HopperActivity() {
     /** Brings coins, preview, button and tiles in line with the shop and the selection. */
     private fun refresh() {
         wallet.show(shop.coins)
+        val body = shop.equipped(Slot.BODY)
+        for (s in Slot.entries) icons[s.ordinal].show(shop.equipped(s), body) // tabs show what's worn
         scene.show { s -> if (s == selected.slot) selected else shop.equipped(s) }
         val state = stateOf(selected)
         chip.visibility = if (state == WardrobeAction.WEARING) View.INVISIBLE else View.VISIBLE

@@ -19,17 +19,29 @@ fun mix(a: Int, b: Int, t: Float): Int {
  * The character: body circle of radius [r] centred at ([x],[y]) in the body's colours and pattern, then wing, eye,
  * beak (Wings.kt, Eyes.kt, Beaks.kt) and hat (null or "No hat" = bare head; hats sit in y−2.1r..y−0.6r).
  * [tiltDeg] rotates it (nose up is negative). [dead] draws the eye's dead variant.
+ * Animation (game only): [wingLiftDeg] swings the wing up around its shoulder; [hatLift] floats the hat
+ * that many radii above the head.
  */
-fun drawHopper(c: Canvas, x: Float, y: Float, r: Float, tiltDeg: Float, outfit: Outfit, dead: Boolean, p: Paint) {
+fun drawHopper(
+    c: Canvas, x: Float, y: Float, r: Float, tiltDeg: Float, outfit: Outfit, dead: Boolean, p: Paint,
+    wingLiftDeg: Float = 0f, hatLift: Float = 0f,
+) {
     val body = outfit.body
     val save = c.save()
     c.rotate(tiltDeg, x, y)
     p.color = body.color
     c.drawCircle(x, y, r, p)
     drawBodyPattern(c, x, y, r, body, p)
-    drawWing(c, x, y, r, outfit.wing, body, p)
+    if (wingLiftDeg != 0f) {
+        val wingSave = c.save()
+        c.rotate(wingLiftDeg, x - 0.214f * r, y - 0.035f * r) // shoulder: the wing's front edge; + swings the tip up
+        drawWing(c, x, y, r, outfit.wing, body, p)
+        c.restoreToCount(wingSave)
+    } else {
+        drawWing(c, x, y, r, outfit.wing, body, p)
+    }
     drawEye(c, x, y, r, outfit.eye, body, dead, p)
     drawBeak(c, x, y, r, outfit.beak, p)
-    outfit.hat?.let { drawHat(c, x, y, r, it, p) }
+    outfit.hat?.let { drawHat(c, x, y - hatLift * r, r, it, p) }
     c.restoreToCount(save)
 }

@@ -54,10 +54,9 @@ class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : Vie
     private val price = item.price.toString()
     private val box = RectF()
     private val r = RectF()
-    private val sky = Path()
     private val check = Path()
+    private val art = PartArt()
     private val body = wearer(Slot.BODY) // eye and wing tiles take some colours from the player's body
-    private var dash: DashPathEffect? = null
 
     init {
         isFocusable = true
@@ -87,11 +86,7 @@ class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : Vie
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         val pad = px(10f) // room for the badges that overlap the tile's edges; also the gap between tiles
         box.set(pad, pad, w - pad, h - pad)
-        val u = box.width() / 112f
-        r.set(box.centerX() - 38 * u, box.centerY() - 38 * u, box.centerX() + 38 * u, box.centerY() + 38 * u)
-        sky.reset()
-        sky.addRoundRect(r, 14 * u, 14 * u, Path.Direction.CW)
-        dash = DashPathEffect(floatArrayOf(9 * u, 7 * u), 0f)
+        art.place(box.centerX(), box.centerY(), box.width() / 112f)
         // Check mark from a 24-unit icon, 18 dp across, centred on the badge.
         val s = px(18f) / 24
         val bx = box.right - px(10f)
@@ -110,7 +105,7 @@ class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : Vie
         c.drawRoundRect(box, radius, radius, fill)
 
         val save = c.save()
-        drawArt(c)
+        art.draw(c, item, body)
         c.restoreToCount(save)
         if (locked) {
             // Fade locked art with a 55% tile-coloured veil: same look as a 45% alpha layer, no offscreen buffer.
@@ -139,12 +134,62 @@ class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : Vie
         if (action == WardrobeAction.BUY || locked) drawPrice(c, locked)
     }
 
-    private fun drawArt(c: Canvas) {
-        val u = box.width() / 112f
-        val cx = box.centerX()
-        val cy = box.centerY()
+    /** Coin (or lock) + price pill overlapping the tile's bottom edge. */
+    private fun drawPrice(c: Canvas, locked: Boolean) {
+        val icon = px(8f)
+        val w = px(4f) + 2 * icon + px(4f) + text.measureText(price) + px(10f)
+        val h = px(24f)
+        val cy = box.bottom - px(4f)
+        r.set(box.centerX() - w / 2, cy - h / 2, box.centerX() + w / 2, cy + h / 2)
+        r.inset(-px(3f), -px(3f))
+        fill.color = Palette.SCREEN
+        c.drawRoundRect(r, h, h, fill)
+        r.inset(px(3f), px(3f))
+        fill.color = if (locked) Palette.QUIET else Palette.INK
+        c.drawRoundRect(r, h, h, fill)
+        val ix = r.left + px(4f) + icon
+        if (locked) {
+            line.color = Palette.MUTED
+            line.strokeWidth = px(2f)
+            c.drawRoundRect(ix - px(6f), cy - px(1f), ix + px(6f), cy + px(7f), px(2f), px(2f), line)
+            c.drawLine(ix - px(4f), cy - px(1f), ix - px(4f), cy - px(4f), line)
+            c.drawLine(ix + px(4f), cy - px(1f), ix + px(4f), cy - px(4f), line)
+            c.drawArc(ix - px(4f), cy - px(8f), ix + px(4f), cy, 180f, 180f, false, line)
+        } else {
+            drawCoin(c, ix, cy, icon, GOLD_COIN, fill)
+        }
+        text.color = if (locked) Palette.MUTED else Palette.SUN
+        c.drawText(price, ix + icon + px(4f), cy - (text.ascent() + text.descent()) / 2, text)
+    }
+}
+
+/**
+ * Draws one cosmetic on its own — just the part, no character — centred at a point, at a scale of [u] px per
+ * unit, where a store tile is 112 units across and the art fills about 76 of them. Used by the store tiles and
+ * the tab icons so both always look the same. Call [place] when the position or size changes (it may allocate);
+ * [draw] allocates nothing.
+ */
+class PartArt {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val r = RectF()
+    private val sky = Path()
+    private var dash: DashPathEffect? = null
+    private var cx = 0f
+    private var cy = 0f
+    private var u = 1f
+
+    fun place(cx: Float, cy: Float, u: Float) {
+        this.cx = cx; this.cy = cy; this.u = u
+        r.set(cx - 38 * u, cy - 38 * u, cx + 38 * u, cy + 38 * u)
+        sky.reset()
+        sky.addRoundRect(r, 14 * u, 14 * u, Path.Direction.CW)
+        dash = DashPathEffect(floatArrayOf(9 * u, 7 * u), 0f)
+    }
+
+    /** [body] colours the parts that take colour from the body (classic eye and wing, sleepy lid). */
+    fun draw(c: Canvas, item: Cosmetic, body: Cosmetic) {
         when (item.slot) {
-            // Each tile shows only its own part; the preview shows the whole character.
             Slot.BODY -> {
                 fill.color = item.color
                 c.drawCircle(cx, cy, 34 * u, fill)
@@ -182,38 +227,10 @@ class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : Vie
             Slot.COIN -> drawCoin(c, cx, cy, 32 * u, item, fill)
             Slot.OBSTACLE -> {
                 val w = 30 * u
-                drawPillarDown(c, cx - w / 2, w, box.top + 14 * u, cy - 12 * u, 8 * u, item, fill)
-                drawPillarUp(c, cx - w / 2, w, cy + 12 * u, box.bottom - 14 * u, 8 * u, item, fill)
+                drawPillarDown(c, cx - w / 2, w, cy - 42 * u, cy - 12 * u, 8 * u, item, fill)
+                drawPillarUp(c, cx - w / 2, w, cy + 12 * u, cy + 42 * u, 8 * u, item, fill)
             }
         }
-    }
-
-    /** Coin (or lock) + price pill overlapping the tile's bottom edge. */
-    private fun drawPrice(c: Canvas, locked: Boolean) {
-        val icon = px(8f)
-        val w = px(4f) + 2 * icon + px(4f) + text.measureText(price) + px(10f)
-        val h = px(24f)
-        val cy = box.bottom - px(4f)
-        r.set(box.centerX() - w / 2, cy - h / 2, box.centerX() + w / 2, cy + h / 2)
-        r.inset(-px(3f), -px(3f))
-        fill.color = Palette.SCREEN
-        c.drawRoundRect(r, h, h, fill)
-        r.inset(px(3f), px(3f))
-        fill.color = if (locked) Palette.QUIET else Palette.INK
-        c.drawRoundRect(r, h, h, fill)
-        val ix = r.left + px(4f) + icon
-        if (locked) {
-            line.color = Palette.MUTED
-            line.strokeWidth = px(2f)
-            c.drawRoundRect(ix - px(6f), cy - px(1f), ix + px(6f), cy + px(7f), px(2f), px(2f), line)
-            c.drawLine(ix - px(4f), cy - px(1f), ix - px(4f), cy - px(4f), line)
-            c.drawLine(ix + px(4f), cy - px(1f), ix + px(4f), cy - px(4f), line)
-            c.drawArc(ix - px(4f), cy - px(8f), ix + px(4f), cy, 180f, 180f, false, line)
-        } else {
-            drawCoin(c, ix, cy, icon, GOLD_COIN, fill)
-        }
-        text.color = if (locked) Palette.MUTED else Palette.SUN
-        c.drawText(price, ix + icon + px(4f), cy - (text.ascent() + text.descent()) / 2, text)
     }
 }
 
@@ -260,58 +277,31 @@ class PreviewScene(c: Context) : View(c) {
     }
 }
 
-private val ICON_PILLAR = Cosmetic("icon_pillar", Slot.OBSTACLE, "", 0, Palette.MINT, 0xFF4FB88C.toInt())
-
 /** Small picture for a slot's tab, filling the icon. [on]: the tab is selected (its background is coral). */
-class SlotIcon(private val slot: Slot, private val size: Int) : Drawable() {
-    var on = false
-        set(v) { field = v; invalidateSelf() }
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
+class SlotIcon(private val size: Int) : Drawable() {
+    private val art = PartArt()
+    private var item: Cosmetic? = null
+    private var body: Cosmetic? = null
+
+    /** Shows [item] (what the player has equipped in this tab's slot); [body] colours body-tinted parts. */
+    fun show(item: Cosmetic, body: Cosmetic) {
+        if (item === this.item && body === this.body) return
+        this.item = item; this.body = body
+        invalidateSelf()
+    }
 
     override fun getIntrinsicWidth() = size
     override fun getIntrinsicHeight() = size
 
+    override fun onBoundsChange(b: android.graphics.Rect) {
+        art.place(b.exactCenterX(), b.exactCenterY(), minOf(b.width(), b.height()) / 80f) // art ~76 units: fills the icon
+    }
+
     override fun draw(c: Canvas) {
-        val b = bounds
-        val cx = b.exactCenterX()
-        val cy = b.exactCenterY()
-        val q = minOf(b.width(), b.height()) / 30f
-        when (slot) {
-            Slot.BODY -> { p.color = Palette.SUN; c.drawCircle(cx, cy, 13 * q, p) }
-            Slot.EYE -> {
-                p.color = Palette.WHITE; c.drawCircle(cx, cy, 13 * q, p)
-                p.color = Palette.INK; c.drawCircle(cx + 4 * q, cy, 6 * q, p)
-            }
-            Slot.BEAK -> {
-                p.color = if (on) Palette.INK else Palette.CORAL // a coral beak would vanish on the coral tab
-                path.reset()
-                path.moveTo(cx - 11 * q, cy - 11 * q); path.lineTo(cx + 14 * q, cy); path.lineTo(cx - 11 * q, cy + 11 * q); path.close()
-                c.drawPath(path, p)
-            }
-            Slot.WING -> { // three feathers, longest on top
-                p.color = wingOf(Palette.SUN)
-                c.drawRoundRect(cx - 14 * q, cy - 12 * q, cx + 13 * q, cy - 4 * q, 4 * q, 4 * q, p)
-                c.drawRoundRect(cx - 8 * q, cy - 4 * q, cx + 13 * q, cy + 4 * q, 4 * q, 4 * q, p)
-                c.drawRoundRect(cx - 2 * q, cy + 4 * q, cx + 13 * q, cy + 12 * q, 4 * q, 4 * q, p)
-            }
-            Slot.HAT -> {
-                p.color = if (on) Palette.INK else Palette.CORAL // a coral hat would vanish on the coral tab
-                path.reset()
-                path.moveTo(cx, cy - 15 * q); path.lineTo(cx + 13 * q, cy + 14 * q); path.lineTo(cx - 13 * q, cy + 14 * q); path.close()
-                c.drawPath(path, p)
-            }
-            Slot.BACKGROUND -> {
-                p.color = 0xFF7B6FD0.toInt()
-                val l = cx - 16 * q; val t = cy - 10 * q; val w = 32 * q; val h = 20 * q
-                path.reset()
-                path.moveTo(l, t + h); path.lineTo(l + 0.35f * w, t + 0.2f * h); path.lineTo(l + 0.55f * w, t + 0.6f * h)
-                path.lineTo(l + 0.75f * w, t); path.lineTo(l + w, t + h); path.close()
-                c.drawPath(path, p)
-            }
-            Slot.COIN -> drawCoin(c, cx, cy, 13 * q, GOLD_COIN, p)
-            Slot.OBSTACLE -> drawPillarUp(c, cx - 8 * q, 16 * q, cy - 15 * q, cy + 15 * q, 4 * q, ICON_PILLAR, p)
-        }
+        val item = item ?: return
+        val save = c.save()
+        art.draw(c, item, body ?: item)
+        c.restoreToCount(save)
     }
 
     override fun setAlpha(alpha: Int) = Unit

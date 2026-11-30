@@ -27,6 +27,9 @@ private fun paint(color: Int, face: Typeface? = null, center: Boolean = false) =
     if (center) textAlign = Paint.Align.CENTER
 }
 
+/** How far the hat floats above the head at full fall speed, in body radii. */
+private const val HAT_FLOAT_R = 0.3f
+
 // Menu pill from GameActivity, top-right: the HUD keeps clear of it.
 internal const val MENU_TOP_DP = 28
 internal const val MENU_H_DP = 60
@@ -241,7 +244,8 @@ class GameView(
 
         // Nose up when rising: a flap (-0.75h/s) gives ~-25°, a long fall tips to 60°.
         val tilt = (r.vel / h * 40f).coerceIn(-25f, 60f)
-        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.outfit, r.phase == Phase.DEAD, fill) // hats are drawing only: collisions use r.radius
+        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.outfit, r.phase == Phase.DEAD, fill,
+            wingLiftDeg = r.wingLiftDeg, hatLift = HAT_FLOAT_R * r.hatLift) // drawing only: collisions use r.radius
 
         if (r.phase == Phase.DEAD && r.sinceDeath < BURST_S) {
             // Burst at the hit point: a flash that shrinks while a ring expands, both fading out.

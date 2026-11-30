@@ -1,6 +1,8 @@
 package com.hopper.run
 
+import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.sin
 import kotlin.random.Random
 
 // All tuning is in screen heights (H) so it plays the same on every resolution.
@@ -13,6 +15,12 @@ private const val SPACING = 0.6f
 private const val RADIUS = 0.028f
 private const val COIN_R = 0.022f
 private const val GROUND = 0.88f
+
+// Look only, never gameplay: the wing beat after each tap, and the hat drifting up off the head while falling.
+const val FLAP_S = 0.22f          // one wing beat
+const val WING_BEAT_DEG = 55f     // how far the wing swings up at the top of the beat
+private const val HAT_FALL_SPEED = 0.9f // falling speed (in H per second) at which the hat floats fully
+private const val HAT_EASE = 10f        // per second: how quickly the hat follows
 
 const val BURST_S = 0.4f
 const val RESTART_DELAY_S = 0.6f // so a panic tap right after dying doesn't skip the result
@@ -46,6 +54,11 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
     var score = 0; private set
     var coins = 0; private set
     var sinceDeath = 0f; private set
+    var sinceFlap = FLAP_S; private set // seconds since the last tap; FLAP_S or more = wing at rest
+    var hatLift = 0f; private set       // 0..1: how far the hat floats off the head
+
+    /** Wing angle for this moment of the beat: up and back down once per tap. */
+    val wingLiftDeg get() = if (sinceFlap < FLAP_S) WING_BEAT_DEG * sin(PI.toFloat() * sinceFlap / FLAP_S) else 0f
     val hit = FloatArray(2) // where the run ended, for the burst effect
 
     val canRestart get() = phase == Phase.DEAD && sinceDeath >= RESTART_DELAY_S
@@ -57,13 +70,18 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
     fun tap() {
         when (phase) {
             Phase.DEAD -> if (canRestart) reset()
-            else -> { phase = Phase.PLAYING; vel = FLAP * h }
+            else -> { phase = Phase.PLAYING; vel = FLAP * h; sinceFlap = 0f }
         }
     }
 
     fun step(dt: Float) {
         if (phase == Phase.DEAD) { sinceDeath += dt; return }
         if (phase != Phase.PLAYING) return
+
+        sinceFlap = minOf(sinceFlap + dt, FLAP_S)
+        // The hat lags behind when falling from the top of a hop, and settles back when rising.
+        val hatTarget = (vel / (HAT_FALL_SPEED * h)).coerceIn(0f, 1f)
+        hatLift += (hatTarget - hatLift) * minOf(1f, HAT_EASE * dt)
 
         vel += GRAVITY * h * dt
         birdY = maxOf(radius, birdY + vel * dt)
@@ -93,7 +111,7 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
 
     private fun reset() {
         phase = Phase.READY; score = 0; coins = 0; sinceDeath = 0f
-        birdY = h * 0.45f; vel = 0f
+        birdY = h * 0.45f; vel = 0f; sinceFlap = FLAP_S; hatLift = 0f
         for (i in 0 until n) respawn(i, w + h * 0.3f + i * spacing)
     }
 
