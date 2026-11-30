@@ -19,7 +19,11 @@ import com.hopper.Hat
 import com.hopper.Palette
 import com.hopper.drawCoin
 import com.hopper.drawHat
+import com.hopper.drawBeak
+import com.hopper.drawBodyPattern
+import com.hopper.drawEye
 import com.hopper.drawHopper
+import com.hopper.drawWing
 import com.hopper.drawPillarDown
 import com.hopper.drawPillarUp
 import com.hopper.mix
@@ -52,8 +56,7 @@ class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : Vie
     private val r = RectF()
     private val sky = Path()
     private val check = Path()
-    private val frame = Path()
-    private val outfit = { s: Slot -> if (s == item.slot) item else wearer(s) }.let { Outfit(it(Slot.BODY), it(Slot.EYE), it(Slot.WING), it(Slot.BEAK), null) }
+    private val body = wearer(Slot.BODY) // eye and wing tiles take some colours from the player's body
     private var dash: DashPathEffect? = null
 
     init {
@@ -88,8 +91,6 @@ class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : Vie
         r.set(box.centerX() - 38 * u, box.centerY() - 38 * u, box.centerX() + 38 * u, box.centerY() + 38 * u)
         sky.reset()
         sky.addRoundRect(r, 14 * u, 14 * u, Path.Direction.CW)
-        frame.reset()
-        frame.addRoundRect(box, px(22f), px(22f), Path.Direction.CW)
         dash = DashPathEffect(floatArrayOf(9 * u, 7 * u), 0f)
         // Check mark from a 24-unit icon, 18 dp across, centred on the badge.
         val s = px(18f) / 24
@@ -143,11 +144,17 @@ class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : Vie
         val cx = box.centerX()
         val cy = box.centerY()
         when (item.slot) {
-            Slot.BODY -> drawHopper(c, cx - 2 * u, cy, 28 * u, 0f, outfit, false, fill)
-            // Zoomed in so the part sits in the middle of the tile; the rest of the character is cut off by the tile.
-            Slot.EYE -> { c.clipPath(frame); val hr = 56 * u; drawHopper(c, cx - 0.45f * hr, cy + 0.29f * hr, hr, 0f, outfit, false, fill) }
-            Slot.BEAK -> { c.clipPath(frame); val hr = 48 * u; drawHopper(c, cx - 0.98f * hr, cy - 0.23f * hr, hr, 0f, outfit, false, fill) }
-            Slot.WING -> { c.clipPath(frame); val hr = 44 * u; drawHopper(c, cx + 0.714f * hr, cy + 0.035f * hr, hr, 0f, outfit, false, fill) }
+            // Each tile shows only its own part; the preview shows the whole character.
+            Slot.BODY -> {
+                fill.color = item.color
+                c.drawCircle(cx, cy, 34 * u, fill)
+                drawBodyPattern(c, cx, cy, 34 * u, item, fill)
+            }
+            // Parts are drawn by the character's functions, placed so the part's own area is centred.
+            // Eye and wing colours can depend on the body, so they use the player's current body.
+            Slot.EYE -> { val hr = 90 * u; drawEye(c, cx - 0.4f * hr, cy + 0.29f * hr, hr, item, body, false, fill) }
+            Slot.BEAK -> { val hr = 80 * u; drawBeak(c, cx - 1.05f * hr, cy - 0.27f * hr, hr, item, fill) }
+            Slot.WING -> { val hr = 52 * u; drawWing(c, cx + 0.72f * hr, cy - 0.06f * hr, hr, item, body, fill) }
             Slot.HAT -> if (item.hat == Hat.NONE) {
                 line.color = Palette.MUTED
                 line.strokeWidth = 4 * u
