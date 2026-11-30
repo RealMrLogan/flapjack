@@ -56,6 +56,7 @@ class RunTest {
         // Put slot 0's coin right on the ball (its pipe sits safely to the left).
         r.px[0] = r.birdX - (r.coinX(0) - r.px[0])
         r.coinY[0] = r.birdY
+        r.coinValue[0] = 1
         r.step(0.001f)
         r.step(0.001f)
         assertEquals(1, r.coins)
@@ -119,5 +120,28 @@ class RunTiltTest {
         assertTrue(r.tiltDeg < falling)
         repeat(20) { r.step(1 / 60f) }
         assertTrue(r.tiltDeg < 0f)           // a third of a second later: nose up
+    }
+}
+
+class BonusCoinTest {
+    @Test fun mostCoinsAreOnesWithSomeTwosAndThrees() {
+        assertEquals(3, coinValueFor(0f))
+        assertEquals(2, coinValueFor(0.1f))
+        assertEquals(1, coinValueFor(0.5f))
+        val values = (0 until 1000).map { coinValueFor(it / 1000f) }
+        assertEquals(50, values.count { it == 3 })
+        assertEquals(120, values.count { it == 2 })
+    }
+
+    @Test fun aBonusCoinAddsItsValueAndIsBigger() {
+        val r = Run(1280f, 800f, Random(1))
+        for (i in 0 until r.n) r.px[i] = 1e6f + i * 1e3f
+        r.tap(); r.step(0f)
+        r.px[0] = r.birdX - (r.coinX(0) - r.px[0])
+        r.coinY[0] = r.birdY
+        r.coinValue[0] = 3
+        assertTrue(r.coinRadius(0) > r.coinR)
+        r.step(0.001f)
+        assertEquals(3, r.coins)
     }
 }

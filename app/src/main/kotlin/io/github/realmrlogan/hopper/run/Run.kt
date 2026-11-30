@@ -23,6 +23,20 @@ private const val HAT_FALL_SPEED = 0.9f // falling speed (in H per second) at wh
 private const val HAT_EASE = 10f        // per second: how quickly the hat follows
 private const val TILT_EASE = 14f       // per second: how quickly the tilt follows the speed (no snapping on a tap)
 
+// Bonus coins: most coins are worth 1; now and then one is worth 2 or 3, drawn bigger so kids spot it.
+private const val COIN_3_CHANCE = 0.05f
+private const val COIN_2_CHANCE = 0.12f
+
+/** Value of a newly spawned coin, from a uniform [roll] in 0..1. */
+fun coinValueFor(roll: Float) = when {
+    roll < COIN_3_CHANCE -> 3
+    roll < COIN_3_CHANCE + COIN_2_CHANCE -> 2
+    else -> 1
+}
+
+/** Size of a coin worth [value] relative to a 1-coin; drawn and hit size alike, so a pickup matches what kids see. */
+fun coinScale(value: Int) = 1f + 0.2f * (value - 1)
+
 const val BURST_S = 0.4f
 const val RESTART_DELAY_S = 0.6f // so a panic tap right after dying doesn't skip the result
 
@@ -46,6 +60,7 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
     val gapTop = FloatArray(n)
     val coinY = FloatArray(n)
     val coinTaken = BooleanArray(n)
+    val coinValue = IntArray(n)
     private val passed = BooleanArray(n)
 
     val birdX = w * 0.3f
@@ -68,6 +83,7 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
     init { reset() }
 
     fun coinX(i: Int) = px[i] + (pipeW + spacing) / 2
+    fun coinRadius(i: Int) = coinR * coinScale(coinValue[i])
 
     fun tap() {
         when (phase) {
@@ -100,7 +116,7 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
             px[i] -= SPEED * h * dt
             if (px[i] + spacing < 0) respawn(i, px[i] + n * spacing) // pipe and its coin both off-screen
             if (!passed[i] && px[i] + pipeW < birdX) { passed[i] = true; score++ }
-            if (!coinTaken[i] && overlaps(birdX, birdY, radius, coinX(i), coinY[i], coinR)) { coinTaken[i] = true; coins++ }
+            if (!coinTaken[i] && overlaps(birdX, birdY, radius, coinX(i), coinY[i], coinRadius(i))) { coinTaken[i] = true; coins += coinValue[i] }
             if (hits(birdX, birdY, radius, px[i], pipeW, gapTop[i], gapTop[i] + gap)) {
                 contact(birdX, birdY, px[i], pipeW, gapTop[i], gapTop[i] + gap, hit)
                 die()
@@ -124,5 +140,6 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
         px[i] = x; passed[i] = false; coinTaken[i] = false
         gapTop[i] = h * (0.12f + rnd.nextFloat() * (GROUND - 0.24f - GAP))
         coinY[i] = h * (0.2f + rnd.nextFloat() * (GROUND - 0.4f))
+        coinValue[i] = coinValueFor(rnd.nextFloat())
     }
 }

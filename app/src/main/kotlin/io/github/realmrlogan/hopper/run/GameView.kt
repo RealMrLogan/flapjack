@@ -84,6 +84,14 @@ class GameView(
     private val stat = paint(Palette.WHITE, Fonts.displayBold, center = true)
     private val again = paint(Palette.CORAL, Fonts.display, center = true)
     private val border = paint(Palette.LINE).apply { style = Paint.Style.STROKE }
+    // Bonus coins: a pulsing gold ring and their value written on them (outlined so it reads on any coin skin).
+    private val bonusRing = paint(0xB3FFD166.toInt()).apply { style = Paint.Style.STROKE }
+    private val bonusText = paint(Palette.WHITE, Fonts.displayBold, center = true)
+    private val bonusEdge = paint(Palette.INK, Fonts.displayBold, center = true).apply {
+        style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND
+    }
+    private var bonusLift = 0f // baseline offset that centres the number vertically
+    private var pulse = 1f
     private val fm = Paint.FontMetrics()
 
     private val hills = arrayOf(RectF(), RectF(), RectF())
@@ -123,6 +131,11 @@ class GameView(
 
     override fun onSizeChanged(nw: Int, nh: Int, ow: Int, oh: Int) {
         run = Run(nw.toFloat(), nh.toFloat())
+        bonusRing.strokeWidth = run.coinR * 0.18f
+        bonusText.textSize = run.coinR * 1.25f
+        bonusEdge.textSize = bonusText.textSize
+        bonusEdge.strokeWidth = run.coinR * 0.35f
+        bonusLift = -(bonusText.ascent() + bonusText.descent()) / 2
         s = nh / 800f
         val fx = nw / 1280f
         hills[0].set(-300 * fx, 500 * s, -300 * fx + 900 * s, 1100 * s)
@@ -208,6 +221,7 @@ class GameView(
         // clamp: no tunnelling after a stall/resume, no negative step when switching to vsync time
         val dt = if (lastNs == 0L) 0f else ((now - lastNs) / 1e9f).coerceIn(0f, 1 / 30f)
         lastNs = now
+        pulse = 1f + 0.08f * kotlin.math.sin((now % 700_000_000L) / 700_000_000f * 2 * Math.PI.toFloat())
         val wasPlaying = run.phase == Phase.PLAYING
         run.step(dt)
         if (wasPlaying && run.phase == Phase.DEAD) {
@@ -224,6 +238,21 @@ class GameView(
         if (nowIdle != idle) {
             idle = nowIdle
             post { onIdleChanged(nowIdle) } // not mid-draw: the listener changes other views
+        }
+    }
+
+    private val VALUE_TEXT = arrayOf("", "", "2", "3") // no allocation when drawing a bonus coin's number
+
+    private fun drawGameCoin(c: Canvas, r: Run, i: Int) {
+        val x = r.coinX(i)
+        val y = r.coinY[i]
+        val cr = r.coinRadius(i)
+        val v = r.coinValue[i]
+        if (v > 1) c.drawCircle(x, y, cr * 1.3f * pulse, bonusRing)
+        drawCoin(c, x, y, cr, skin.coin, fill)
+        if (v > 1) {
+            c.drawText(VALUE_TEXT[v], x, y + bonusLift, bonusEdge)
+            c.drawText(VALUE_TEXT[v], x, y + bonusLift, bonusText)
         }
     }
 
@@ -245,7 +274,7 @@ class GameView(
             val top = r.gapTop[i]
             drawPillarDown(c, x, r.pipeW, 0f, top, capH, skin.obstacle, fill)
             drawPillarUp(c, x, r.pipeW, top + r.gap, r.groundY, capH, skin.obstacle, fill)
-            if (!r.coinTaken[i]) drawCoin(c, r.coinX(i), r.coinY[i], r.coinR, skin.coin, fill)
+            if (!r.coinTaken[i]) drawGameCoin(c, r, i)
         }
         fill.color = Palette.LINE
         c.drawRect(0f, r.groundY, w, h, fill)
