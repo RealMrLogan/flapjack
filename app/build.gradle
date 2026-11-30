@@ -1,20 +1,33 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 
+// Release key lives outside the repo; without it, assembleRelease yields an unsigned APK rather than a debug-signed one.
+def keyProps = new Properties()
+def keyFile = new File(System.getProperty('user.home'), '.config/hopper-signing/keystore.properties')
+if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
 android {
-    namespace 'com.hopper'
+    namespace 'io.github.realmrlogan.hopper'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.hopper'
+        applicationId 'io.github.realmrlogan.hopper'
         minSdk 33
         targetSdk 35
         versionCode 1
         versionName '1.0'
     }
+    signingConfigs {
+        if (keyFile.exists()) release {
+            storeFile file(keyProps.storeFile)
+            storePassword keyProps.storePassword
+            keyAlias keyProps.keyAlias
+            keyPassword keyProps.keyPassword
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
-            signingConfig signingConfigs.debug // shortcut: debug-signed release, set up a real keystore before publishing
+            signingConfig signingConfigs.findByName('release')
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
