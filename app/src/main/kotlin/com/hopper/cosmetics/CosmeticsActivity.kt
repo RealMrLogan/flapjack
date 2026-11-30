@@ -31,7 +31,7 @@ class CosmeticsActivity : HopperActivity() {
     private lateinit var wallet: CoinBalance
     private lateinit var tabs: LinearLayout
     private lateinit var grid: LinearLayout
-    private var slot = Slot.CHARACTER
+    private var slot = Slot.BODY
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -84,9 +84,11 @@ class CosmeticsActivity : HopperActivity() {
         }, LinearLayout.LayoutParams(-2, dp(52)).apply { marginEnd = dp(12) })
 
         grid.removeAllViews()
-        val cols = if (resources.configuration.screenWidthDp >= 900) 4 else 2
+        val items = Catalog.all.filter { it.slot == slot }
+        // Wide screens: every item in one row, so kids never have to discover scrolling.
+        val cols = if (resources.configuration.screenWidthDp >= 900) items.size.coerceIn(1, 5) else 2
         var row: LinearLayout? = null
-        Catalog.all.filter { it.slot == slot }.forEachIndexed { i, c ->
+        items.forEachIndexed { i, c ->
             if (i % cols == 0) row = LinearLayout(this).also {
                 grid.addView(it, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = dp(24) })
             }
@@ -146,7 +148,12 @@ class CosmeticsActivity : HopperActivity() {
         v.rect.set(-60 * u, h - 80 * u, 320 * u, h + 180 * u)
         cv.drawRoundRect(v.rect, 130 * u, 130 * u, p)
         when (c.slot) {
-            Slot.CHARACTER -> drawHopper(cv, cx, cy, 56 * u, 0f, c.color, c.accent, false, p)
+            Slot.BODY -> drawHopper(cv, cx, cy, 56 * u, 0f, c.color, c.accent, false, p)
+            Slot.HAT -> {
+                // The hat on the player's current body, lowered so the hat fits in the preview.
+                val body = shop.equipped(Slot.BODY)
+                drawHopper(cv, cx, cy + 30 * u, 50 * u, 0f, body.color, body.accent, false, p, c.hat, c.color, c.accent)
+            }
             Slot.BACKGROUND -> {
                 p.color = c.accent
                 cv.drawRect(0f, h - 56 * u, w, h, p)

@@ -1,5 +1,7 @@
 package com.hopper.cosmetics
 
+import com.hopper.Hat
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,6 +21,11 @@ class ShopTest {
         assertEquals(Catalog.all.size, Catalog.all.map { it.id }.toSet().size)
     }
 
+    @Test fun onlyHatsHaveAHatShapeAndTheFreeHatIsNone() {
+        for (c in Catalog.all) assertEquals(c.id, c.slot == Slot.HAT && c.price > 0, c.hat != Hat.NONE)
+        assertEquals(Hat.NONE, Shop(MemoryStore()).equipped(Slot.HAT).hat)
+    }
+
     @Test fun newPlayerWearsTheDefaults() {
         val shop = Shop(MemoryStore())
         for (s in Slot.entries) assertEquals(0, shop.equipped(s).price)
@@ -30,7 +37,7 @@ class ShopTest {
         assertTrue(shop.buy(mint))
         assertEquals(2, shop.coins)
         assertTrue(shop.isEquipped(mint))
-        assertEquals(Profile(2, setOf(mint.id), mapOf(Slot.CHARACTER to mint.id)), store.saved)
+        assertEquals(Profile(2, setOf(mint.id), mapOf(Slot.BODY to mint.id)), store.saved)
     }
 
     @Test fun cannotBuyWithoutEnoughCoins() {
@@ -48,12 +55,12 @@ class ShopTest {
     @Test fun cannotEquipWhatYouDoNotOwn() {
         val shop = Shop(MemoryStore())
         assertFalse(shop.equip(berry))
-        assertEquals("char_sunny", shop.equipped(Slot.CHARACTER).id)
+        assertEquals("char_sunny", shop.equipped(Slot.BODY).id)
     }
 
     @Test fun staleSavedChoiceFallsBackToDefault() {
-        val shop = Shop(MemoryStore(Profile(equipped = mapOf(Slot.CHARACTER to "gone"), owned = setOf("gone"))))
-        assertEquals("char_sunny", shop.equipped(Slot.CHARACTER).id)
+        val shop = Shop(MemoryStore(Profile(equipped = mapOf(Slot.BODY to "gone"), owned = setOf("gone"))))
+        assertEquals("char_sunny", shop.equipped(Slot.BODY).id)
     }
 
     @Test fun addCoinsIgnoresNothing() {

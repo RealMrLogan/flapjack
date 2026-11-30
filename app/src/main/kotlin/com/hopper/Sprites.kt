@@ -2,12 +2,21 @@ package com.hopper
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 
 /*
  * Shape-only sprites from the design canvas, shared by the game, menu backdrop and cosmetics previews.
  * All take one reusable FILL Paint and only change its colour (and briefly its style), so calling them
  * every frame allocates nothing. Geometry is in units of the sprite's radius / size, measured off the design.
  */
+
+/** Hat shapes. Drawing only: hats never take part in collisions. */
+enum class Hat { NONE, PARTY, CAP, CROWN, TOP }
+
+// Scratch shapes reused by every call (sprites are only drawn on the UI thread), so hats allocate nothing.
+private val path = Path()
+private val oval = RectF()
 
 /** Linear blend of two ARGB colours; t=0 → a, t=1 → b. */
 fun mix(a: Int, b: Int, t: Float): Int {
@@ -19,10 +28,13 @@ fun mix(a: Int, b: Int, t: Float): Int {
 fun wingOf(body: Int) = mix(body, 0xFF000000.toInt(), 0.12f)
 
 /**
- * The character: body circle of radius [r] centred at ([x],[y]), wing, eye, beak.
+ * The character: body circle of radius [r] centred at ([x],[y]), wing, eye, beak, and an optional [hat].
  * [tiltDeg] rotates it (nose up is negative). [dead] draws X eyes.
  */
-fun drawHopper(c: Canvas, x: Float, y: Float, r: Float, tiltDeg: Float, body: Int, eye: Int, dead: Boolean, p: Paint) {
+fun drawHopper(
+    c: Canvas, x: Float, y: Float, r: Float, tiltDeg: Float, body: Int, eye: Int, dead: Boolean, p: Paint,
+    hat: Hat = Hat.NONE, hatColor: Int = 0, hatAccent: Int = 0,
+) {
     val save = c.save()
     c.rotate(tiltDeg, x, y)
     p.color = body
@@ -48,7 +60,57 @@ fun drawHopper(c: Canvas, x: Float, y: Float, r: Float, tiltDeg: Float, body: In
     }
     p.color = Palette.CORAL
     c.drawRoundRect(x + 0.714f * r, y + 0.07f * r, x + 1.25f * r, y + 0.39f * r, 0.16f * r, 0.16f * r, p)
+    drawHat(c, x, y, r, hat, hatColor, hatAccent, p)
     c.restoreToCount(save)
+}
+
+/** A hat sitting on the top of the head of a character of radius [r] at ([x],[y]). */
+private fun drawHat(c: Canvas, x: Float, y: Float, r: Float, hat: Hat, color: Int, accent: Int, p: Paint) {
+    when (hat) {
+        Hat.NONE -> Unit
+        Hat.PARTY -> {
+            p.color = color
+            path.reset()
+            path.moveTo(x - 0.5f * r, y - 0.8f * r)
+            path.lineTo(x + 0.4f * r, y - 0.8f * r)
+            path.lineTo(x + 0.1f * r, y - 1.85f * r)
+            path.close()
+            c.drawPath(path, p)
+            p.color = accent
+            c.drawCircle(x + 0.1f * r, y - 1.85f * r, 0.18f * r, p)
+            c.drawRoundRect(x - 0.4f * r, y - 1.12f * r, x + 0.3f * r, y - 1.0f * r, 0.06f * r, 0.06f * r, p)
+        }
+        Hat.CAP -> {
+            p.color = color
+            oval.set(x - 0.62f * r, y - 1.38f * r, x + 0.62f * r, y - 0.14f * r)
+            c.drawArc(oval, 180f, 180f, true, p)
+            p.color = accent
+            c.drawRoundRect(x + 0.2f * r, y - 0.84f * r, x + 1.1f * r, y - 0.68f * r, 0.08f * r, 0.08f * r, p)
+            c.drawCircle(x, y - 1.38f * r, 0.1f * r, p)
+        }
+        Hat.CROWN -> {
+            p.color = color
+            path.reset()
+            path.moveTo(x - 0.55f * r, y - 0.72f * r)
+            path.lineTo(x - 0.55f * r, y - 1.42f * r)
+            path.lineTo(x - 0.27f * r, y - 1.08f * r)
+            path.lineTo(x, y - 1.52f * r)
+            path.lineTo(x + 0.27f * r, y - 1.08f * r)
+            path.lineTo(x + 0.55f * r, y - 1.42f * r)
+            path.lineTo(x + 0.55f * r, y - 0.72f * r)
+            path.close()
+            c.drawPath(path, p)
+            p.color = accent
+            c.drawCircle(x, y - 0.9f * r, 0.12f * r, p)
+        }
+        Hat.TOP -> {
+            p.color = color
+            c.drawRoundRect(x - 0.42f * r, y - 1.62f * r, x + 0.42f * r, y - 0.78f * r, 0.08f * r, 0.08f * r, p)
+            c.drawRoundRect(x - 0.72f * r, y - 0.88f * r, x + 0.72f * r, y - 0.74f * r, 0.07f * r, 0.07f * r, p)
+            p.color = accent
+            c.drawRect(x - 0.42f * r, y - 1.04f * r, x + 0.42f * r, y - 0.9f * r, p)
+        }
+    }
 }
 
 /** A coin of radius [r]: fill, rim ring, and a highlight. */

@@ -1,25 +1,38 @@
 package com.hopper.cosmetics
 
+import com.hopper.Hat
+
 enum class Slot(val title: String) {
-    CHARACTER("Character"), BACKGROUND("Background"), COIN("Coins"), OBSTACLE("Obstacles")
+    BODY("Body"), HAT("Hats"), BACKGROUND("Background"), COIN("Coins"), OBSTACLE("Obstacles")
 }
 
 /**
  * A colour pair; what each colour means depends on the slot:
- * character body/eye, background sky/ground, coin fill/rim, obstacle body/cap.
+ * body fill/eye, hat fill/trim, background sky/ground, coin fill/rim, obstacle body/cap.
+ * [hat] is the hat's shape; only HAT items have one.
  */
-class Cosmetic(val id: String, val slot: Slot, val name: String, val price: Int, val color: Int, val accent: Int)
+class Cosmetic(
+    val id: String, val slot: Slot, val name: String, val price: Int, val color: Int, val accent: Int,
+    val hat: Hat = Hat.NONE,
+)
 
-private fun c(id: String, slot: Slot, name: String, price: Int, color: Long, accent: Long) =
-    Cosmetic(id, slot, name, price, color.toInt(), accent.toInt())
+private fun c(id: String, slot: Slot, name: String, price: Int, color: Long, accent: Long, hat: Hat = Hat.NONE) =
+    Cosmetic(id, slot, name, price, color.toInt(), accent.toInt(), hat)
 
 /** The first item of each slot is free and is the default. */
 object Catalog {
     val all = listOf(
-        c("char_sunny", Slot.CHARACTER, "Sunny", 0, 0xFFFFD166, 0xFF1B1636),
-        c("char_mint", Slot.CHARACTER, "Mint", 10, 0xFF7BE0B0, 0xFF14352A),
-        c("char_berry", Slot.CHARACTER, "Berry", 25, 0xFFE0607E, 0xFF3A0F1C),
-        c("char_ghost", Slot.CHARACTER, "Ghost", 50, 0xFFE8EAF0, 0xFF6A5ACD),
+        // Ids stay "char_" so purchases saved before the slot was renamed to Body still count.
+        c("char_sunny", Slot.BODY, "Sunny", 0, 0xFFFFD166, 0xFF1B1636),
+        c("char_mint", Slot.BODY, "Mint", 10, 0xFF7BE0B0, 0xFF14352A),
+        c("char_berry", Slot.BODY, "Berry", 25, 0xFFE0607E, 0xFF3A0F1C),
+        c("char_ghost", Slot.BODY, "Ghost", 50, 0xFFE8EAF0, 0xFF6A5ACD),
+
+        c("hat_none", Slot.HAT, "No hat", 0, 0, 0),
+        c("hat_party", Slot.HAT, "Party", 15, 0xFFFF8A5B, 0xFFFFD166, Hat.PARTY),
+        c("hat_cap", Slot.HAT, "Cap", 20, 0xFF4FA3F7, 0xFF2E6FBF, Hat.CAP),
+        c("hat_crown", Slot.HAT, "Crown", 40, 0xFFFFD166, 0xFFF0566A, Hat.CROWN),
+        c("hat_top", Slot.HAT, "Top hat", 60, 0xFF15121F, 0xFFFF8A5B, Hat.TOP),
 
         c("bg_night", Slot.BACKGROUND, "Night", 0, 0xFF2B2360, 0xFF1B1636),
         c("bg_dawn", Slot.BACKGROUND, "Dawn", 15, 0xFF5B4B8A, 0xFF2E2448),

@@ -32,12 +32,14 @@ class GameActivity : HopperActivity() {
 }
 
 private fun Shop.skin(): Skin {
-    val character = equipped(Slot.CHARACTER)
+    val character = equipped(Slot.BODY)
+    val hat = equipped(Slot.HAT)
     val background = equipped(Slot.BACKGROUND)
     val coin = equipped(Slot.COIN)
     val obstacle = equipped(Slot.OBSTACLE)
     return Skin(
         body = character.color, eye = character.accent,
+        hat = hat.hat, hatColor = hat.color, hatAccent = hat.accent,
         sky = background.color, ground = background.accent,
         coin = coin.color, coinRim = coin.accent,
         pipe = obstacle.color, pipeCap = obstacle.accent,

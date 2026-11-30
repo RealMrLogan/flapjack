@@ -18,6 +18,7 @@ import com.hopper.cosmetics.Shop
 import com.hopper.cosmetics.Slot
 import com.hopper.cosmetics.SpriteView
 import com.hopper.dp
+import com.hopper.Hat
 import com.hopper.drawHopper
 import com.hopper.pill
 import com.hopper.run.GameActivity
@@ -28,17 +29,21 @@ class MenuActivity : HopperActivity() {
     private lateinit var coins: CoinBalance
     private var body = Palette.SUN
     private var eye = Palette.INK
+    private var hat = Hat.NONE
+    private var hatColor = 0
+    private var hatAccent = 0
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         backdrop = MenuBackdrop(this)
         coins = CoinBalance(this)
-        hopper = SpriteView(this) { c, p -> drawHopper(c, width / 2f, height / 2f, dp(52).toFloat(), -12f, body, eye, false, p) }
+        hopper = SpriteView(this) { c, p -> drawHopper(c, width / 2f, height - dp(60).toFloat(), dp(52).toFloat(), -12f, body, eye, false, p, hat, hatColor, hatAccent) }
 
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            addView(hopper, LinearLayout.LayoutParams(dp(136), dp(112)).apply { bottomMargin = dp(4) })
+            // Tall enough for the highest hat, so the layout doesn't jump when a hat is equipped.
+            addView(hopper, LinearLayout.LayoutParams(dp(136), dp(176)).apply { bottomMargin = dp(4) })
             addView(TextView(context).apply {
                 text = "Hopper"; typeface = Fonts.displayBold; textSize = 128f; setTextColor(Palette.WHITE)
                 letterSpacing = -0.016f; includeFontPadding = false
@@ -65,7 +70,8 @@ class MenuActivity : HopperActivity() {
         val bg = shop.equipped(Slot.BACKGROUND)
         val obs = shop.equipped(Slot.OBSTACLE)
         backdrop.setColors(bg.color, bg.accent, obs.color, obs.accent)
-        shop.equipped(Slot.CHARACTER).let { body = it.color; eye = it.accent }
+        shop.equipped(Slot.BODY).let { body = it.color; eye = it.accent }
+        shop.equipped(Slot.HAT).let { hat = it.hat; hatColor = it.color; hatAccent = it.accent }
         hopper.invalidate()
     }
 

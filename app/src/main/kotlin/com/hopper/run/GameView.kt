@@ -10,6 +10,7 @@ import android.view.View
 import com.hopper.Fonts
 import com.hopper.Palette
 import com.hopper.drawCoin
+import com.hopper.Hat
 import com.hopper.drawHopper
 import com.hopper.drawPillarDown
 import com.hopper.drawPillarUp
@@ -21,6 +22,7 @@ class Skin(
     val sky: Int, val ground: Int,
     val coin: Int, val coinRim: Int,
     val pipe: Int, val pipeCap: Int,
+    val hat: Hat = Hat.NONE, val hatColor: Int = 0, val hatAccent: Int = 0,
 )
 
 private fun paint(color: Int, face: Typeface? = null, center: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -186,7 +188,8 @@ class GameView(
 
         // Nose up when rising: a flap (-0.75h/s) gives ~-25°, a long fall tips to 60°.
         val tilt = (r.vel / h * 40f).coerceIn(-25f, 60f)
-        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.body, skin.eye, r.phase == Phase.DEAD, fill)
+        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.body, skin.eye, r.phase == Phase.DEAD, fill,
+            skin.hat, skin.hatColor, skin.hatAccent) // hats are drawing only: collisions use r.radius
 
         if (r.phase == Phase.DEAD && r.sinceDeath < BURST_S) {
             // Burst at the hit point: a flash that shrinks while a ring expands, both fading out.
