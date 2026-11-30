@@ -11,15 +11,8 @@ Needs JDK 17 and the Android SDK (platform 35). Put the SDK path in `local.prope
 
 ```sh
 JAVA_HOME=/path/to/jdk17 ./gradlew testDebugUnitTest assembleDebug
-JAVA_HOME=/path/to/jdk17 ./gradlew assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
-
-## Release signing
-
-Release builds read `~/.config/hopper-signing/keystore.properties`, which holds `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. If that file is missing, the release APK is built unsigned.
-
-Keep the keystore backed up. Without it, installed copies can't be updated.
 
 ## Layout
 
