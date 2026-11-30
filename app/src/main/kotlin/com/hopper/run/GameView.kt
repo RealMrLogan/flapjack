@@ -23,8 +23,14 @@ private fun paint(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color 
 /**
  * Humble view: draws a [Run] and forwards taps. No bitmaps, no allocations per frame.
  * [onRunOver] gets the coins collected, once per run.
+ * [onIdleChanged] says when the game is waiting for a tap (ready / result shown), so screen buttons can show.
  */
-class GameView(c: Context, private val skin: Skin, private val onRunOver: (coins: Int) -> Unit) : View(c) {
+class GameView(
+    c: Context,
+    private val skin: Skin,
+    private val onRunOver: (coins: Int) -> Unit,
+    private val onIdleChanged: (idle: Boolean) -> Unit,
+) : View(c) {
     private val ground = paint(skin.ground)
     private val pipe = paint(skin.pipe)
     private val cap = paint(skin.pipeCap)
@@ -45,6 +51,7 @@ class GameView(c: Context, private val skin: Skin, private val onRunOver: (coins
     private var shownCoins = -1
     private var coinText = ""
     private var resultText = ""
+    private var idle = true
 
     override fun onSizeChanged(nw: Int, nh: Int, ow: Int, oh: Int) {
         run = Run(nw.toFloat(), nh.toFloat())
@@ -79,8 +86,12 @@ class GameView(c: Context, private val skin: Skin, private val onRunOver: (coins
         draw(c, run)
 
         // Only animate while something moves; idle screens cost nothing on battery.
-        if (run.phase == Phase.PLAYING || (run.phase == Phase.DEAD && !run.canRestart)) postInvalidateOnAnimation()
-        else lastNs = 0L
+        val nowIdle = !(run.phase == Phase.PLAYING || (run.phase == Phase.DEAD && !run.canRestart))
+        if (nowIdle) lastNs = 0L else postInvalidateOnAnimation()
+        if (nowIdle != idle) {
+            idle = nowIdle
+            post { onIdleChanged(nowIdle) } // not mid-draw: the listener changes other views
+        }
     }
 
     private fun draw(c: Canvas, r: Run) {

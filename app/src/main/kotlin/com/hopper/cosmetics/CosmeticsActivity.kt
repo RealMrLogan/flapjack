@@ -25,7 +25,10 @@ class CosmeticsActivity : ImmersiveActivity() {
 
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(TextView(context).apply { text = "Cosmetics"; textSize = 32f; setTypeface(typeface, Typeface.BOLD) },
+            addView(Button(context).apply { text = "Back"; textSize = 20f; setOnClickListener { finish() } })
+            addView(TextView(context).apply {
+                text = "Cosmetics"; textSize = 32f; setTypeface(typeface, Typeface.BOLD); setPadding(dp(24), 0, 0, 0)
+            },
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(wallet)
         }
