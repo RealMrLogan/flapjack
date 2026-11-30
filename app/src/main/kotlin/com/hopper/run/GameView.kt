@@ -34,7 +34,7 @@ private fun paint(color: Int, face: Typeface? = null, center: Boolean = false) =
 // Menu pill from GameActivity, top-right: the HUD keeps clear of it.
 internal const val MENU_TOP_DP = 28
 internal const val MENU_H_DP = 60
-private const val MENU_SIDE_DP = 150f // 32 margin + ~110 wide + slack
+private const val MENU_SIDE_DP = 180f // 32 margin + ~135 wide (icon + "Menu") + slack
 private const val MIN_UI = 0.9f       // UI never below 0.9 dp per design px unless it can't fit: HUD text ≥ ~23 dp
 private const val READY_TEXT = "Tap to fly"
 
@@ -44,6 +44,20 @@ private const val READY_TEXT = "Tap to fly"
  */
 fun uiScale(w: Float, h: Float, needW: Float, needH: Float, floor: Float) = minOf(maxOf(h / 800f, floor), w / needW, h / needH)
 
+/** Run-over card: px per design px, and whether the two stat tiles are stacked (card 420×490 instead of 500×359). */
+class CardFit(val scale: Float, val stacked: Boolean)
+
+/**
+ * Side by side (the design) unless that would scale the card below [floor]; then stacked, if stacking scales it up.
+ * Narrow portrait phones stack; short landscape screens stay side by side (stacking is taller).
+ */
+fun fitCard(w: Float, h: Float, floor: Float): CardFit {
+    val side = uiScale(w, h, 540f, 400f, floor) // card 500 + margins
+    if (side >= floor) return CardFit(side, false)
+    val stacked = uiScale(w, h, 460f, 530f, floor) // card 420×490 + margins and shadow
+    return if (stacked > side) CardFit(stacked, true) else CardFit(side, false)
+}
+
 // Star dots from the design: x as a fraction of width, y and size in design px (800 tall).
 private val STARS = floatArrayOf(220 / 1280f, 120f, 2f, 600 / 1280f, 210f, 1.5f, 1180 / 1280f, 300f, 2f, 860 / 1280f, 90f, 1.5f)
 
@@ -51,7 +65,7 @@ private val STARS = floatArrayOf(220 / 1280f, 120f, 2f, 600 / 1280f, 210f, 1.5f,
  * Humble view: draws a [Run] and forwards taps. No bitmaps, no allocations per frame.
  * [onRunOver] gets the coins collected, once per run.
  * [onIdleChanged] says when the game is waiting for a tap (ready / result shown), so screen buttons can show.
- * The world is the 1280×800 design scaled by [s] = h/800; the HUD by [u] and the run-over card by [cu] (see [uiScale]).
+ * The world is the 1280×800 design scaled by [s] = h/800; the HUD by [u] and the run-over card by [cu] (see [uiScale], [fitCard]).
  */
 class GameView(
     c: Context,
@@ -76,22 +90,21 @@ class GameView(
     private val hills = arrayOf(RectF(), RectF(), RectF())
     private val pill = RectF()
     private val card = RectF()
-    private val tile = RectF()
+    private val tiles = arrayOf(RectF(), RectF())
 
     private lateinit var run: Run
     private var s = 1f
     private var u = 1f
     private var cu = 1f
-    private var cardY0 = 0f // screen y of the card's design y 0
-    private var tileTop = 0f
-    private var tileBottom = 0f
     private var resultCoinY = 0f
+    private var scoreX = 0f
+    private var coinsX = 0f
     private var scoreBase = 0f
     private var readyBase = 0f
     private var hudBase = 0f
     private var titleBase = 0f
-    private var labelBase = 0f
-    private var statBase = 0f
+    private val labelBase = FloatArray(2) // per tile
+    private val statBase = FloatArray(2)
     private var againBase = 0f
 
     private var lastNs = 0L
@@ -114,12 +127,13 @@ class GameView(
         hills[2].set(200 * fx, 610 * s, 200 * fx + 760 * s, 1010 * s)
         val d = resources.displayMetrics.density
         u = uiScale(nw.toFloat(), nh.toFloat(), 500f, 400f, MIN_UI * d)
-        cu = uiScale(nw.toFloat(), nh.toFloat(), 540f, 400f, MIN_UI * d) // card 500 + margins
+        val fit = fitCard(nw.toFloat(), nh.toFloat(), MIN_UI * d)
+        cu = fit.scale
         score.textSize = 104 * u
         ready.textSize = 64 * u
         hud.textSize = 26 * u
         title.textSize = 64 * cu
-        label.textSize = 16 * cu
+        label.textSize = (if (fit.stacked) 20 else 16) * cu // stacked: phone portrait, labels ≥ 16 dp
         stat.textSize = 56 * cu
         again.textSize = 28 * cu
         border.strokeWidth = 2 * cu
@@ -131,16 +145,35 @@ class GameView(
         readyBase = baseline(ready, rowTop + 52 * u)
         hudBase = baseline(hud, 51 * u)
         // Result card stack (design top 170): padding 40, title 64, gap 28, tile (18 + 22 + 4 + 59 + 18), gap 28, line 34, padding 36.
-        // Same spot as the design (top 170 of 800), pulled down to stay on screen when the card is scaled up.
-        cardY0 = maxOf(8 * d, nh / 2f - 230 * cu) - 170 * cu
-        card.set(nw / 2f - 250 * cu, cardY0 + 170 * cu, nw / 2f + 250 * cu, cardY0 + 529 * cu)
-        titleBase = baseline(title, cardY0 + 244 * cu)
-        labelBase = baseline(label, cardY0 + 333 * cu)
-        statBase = baseline(stat, cardY0 + 377.5f * cu)
-        againBase = baseline(again, cardY0 + 470 * cu)
-        tileTop = cardY0 + 304 * cu
-        tileBottom = cardY0 + 425 * cu
-        resultCoinY = cardY0 + 377.5f * cu
+        // Stacked: card 420 wide, tiles 340 wide one above the other with gap 16, so the card is 490 tall.
+        if (fit.stacked) {
+            val top = maxOf(8 * d, nh / 2f - 250 * cu)
+            card.set(nw / 2f - 210 * cu, top, nw / 2f + 210 * cu, top + 490 * cu)
+            for (i in 0..1) tiles[i].set(card.left + 40 * cu, top + (134 + 137 * i) * cu, card.right - 40 * cu, top + (255 + 137 * i) * cu)
+            scoreX = card.centerX()
+            coinsX = scoreX
+            titleBase = baseline(title, top + 74 * cu)
+            for (i in 0..1) {
+                labelBase[i] = baseline(label, tiles[i].top + 29 * cu)
+                statBase[i] = baseline(stat, tiles[i].top + 73.5f * cu)
+            }
+            resultCoinY = tiles[1].top + 73.5f * cu
+            againBase = baseline(again, top + 437 * cu)
+        } else {
+            // Same spot as the design (top 170 of 800), pulled down to stay on screen when the card is scaled up.
+            val y0 = maxOf(8 * d, nh / 2f - 230 * cu) - 170 * cu
+            card.set(nw / 2f - 250 * cu, y0 + 170 * cu, nw / 2f + 250 * cu, y0 + 529 * cu)
+            // Two tiles 200 wide, gap 16, inside 40 padding.
+            val left = card.left + 42 * cu
+            for (i in 0..1) { val x = left + i * 216 * cu; tiles[i].set(x, y0 + 304 * cu, x + 200 * cu, y0 + 425 * cu) }
+            scoreX = left + 100 * cu
+            coinsX = left + 316 * cu
+            titleBase = baseline(title, y0 + 244 * cu)
+            labelBase.fill(baseline(label, y0 + 333 * cu))
+            statBase.fill(baseline(stat, y0 + 377.5f * cu))
+            resultCoinY = y0 + 377.5f * cu
+            againBase = baseline(again, y0 + 470 * cu)
+        }
         shownCoins = -1 // re-measure at the new text size
         if (resultText.isNotEmpty()) resultW = stat.measureText(resultText)
     }
@@ -262,24 +295,18 @@ class GameView(
         c.drawRoundRect(card, k, k, border)
 
         c.drawText("Bonk!", w / 2, titleBase, title)
-        // Two tiles 200 wide, gap 16, inside 40 padding.
-        val left = card.left + 42 * cu
         for (i in 0..1) {
-            val x = left + i * 216 * cu
-            tile.set(x, tileTop, x + 200 * cu, tileBottom)
             fill.color = Palette.INK
-            c.drawRoundRect(tile, 22 * cu, 22 * cu, fill)
-            c.drawText(if (i == 0) "SCORE" else "COINS", tile.centerX(), labelBase, label)
+            c.drawRoundRect(tiles[i], 22 * cu, 22 * cu, fill)
+            c.drawText(if (i == 0) "SCORE" else "COINS", tiles[i].centerX(), labelBase[i], label)
         }
-        val scoreX = left + 100 * cu
         stat.color = Palette.WHITE
-        c.drawText(scoreText, scoreX, statBase, stat)
+        c.drawText(scoreText, scoreX, statBase[0], stat)
         // Coin icon 34 + gap 10 + "+n", centred as a group.
-        val coinsX = left + 316 * cu
         val start = coinsX - (44 * cu + resultW) / 2
         drawCoin(c, start + 17 * cu, resultCoinY, 17 * cu, skin.coin, skin.coinRim, fill)
         stat.color = Palette.SUN
-        c.drawText(resultText, start + 44 * cu + resultW / 2, statBase, stat)
+        c.drawText(resultText, start + 44 * cu + resultW / 2, statBase[1], stat)
 
         c.drawText("Tap anywhere to fly again", w / 2, againBase, again)
     }

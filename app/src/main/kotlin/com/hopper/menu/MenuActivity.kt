@@ -11,6 +11,8 @@ import android.widget.TextView
 import com.hopper.ButtonStyle
 import com.hopper.Fonts
 import com.hopper.HopperActivity
+import com.hopper.Icon
+import com.hopper.leadingIcon
 import com.hopper.Palette
 import com.hopper.cosmetics.CoinBalance
 import com.hopper.cosmetics.CosmeticsActivity
@@ -99,7 +101,8 @@ class MenuActivity : HopperActivity() {
         }
         buttons = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(button("Play", ButtonStyle.PRIMARY, 34f) { startActivity(Intent(context, GameActivity::class.java)) })
+            addView(button("Play", ButtonStyle.PRIMARY, 34f) { startActivity(Intent(context, GameActivity::class.java)) }
+                .apply { leadingIcon(Icon.PLAY, 32) })
             addView(button("Cosmetics", ButtonStyle.SECONDARY, 26f) { startActivity(Intent(context, CosmeticsActivity::class.java)) })
             addView(button("Exit", ButtonStyle.GHOST, 22f) { finishAndRemoveTask() }) // back to the parent launcher
         }

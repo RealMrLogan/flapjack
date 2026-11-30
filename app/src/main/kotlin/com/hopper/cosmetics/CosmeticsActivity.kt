@@ -17,8 +17,10 @@ import android.widget.TextView
 import com.hopper.ButtonStyle
 import com.hopper.Fonts
 import com.hopper.HopperActivity
+import com.hopper.Icon
 import com.hopper.Palette
 import com.hopper.dp
+import com.hopper.leadingIcon
 import com.hopper.pill
 import com.hopper.pillBackground
 
@@ -43,6 +45,7 @@ class CosmeticsActivity : HopperActivity() {
     private var cols = 3
     private var actionSp = 24f
     private var wideTabs = false
+    private var big = false
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -53,22 +56,28 @@ class CosmeticsActivity : HopperActivity() {
         val w = resources.configuration.screenWidthDp
         val h = resources.configuration.screenHeightDp
         val landscape = w > h
-        val big = minOf(w, h) >= 600 // tablet
+        big = minOf(w, h) >= 600 // tablet
+        // Short landscape (phones): tabs go into the header, no title, tighter gaps, so 2-3 tile rows show.
+        val compact = landscape && h < 520
         val side = if (!big) 16 else if (w >= 900) 48 else 32
-        val gap = if (big) 24 else 14
-        val panelW = if (w >= 1100) 400 else (w * 0.35f).toInt()
+        val gap = if (big) 24 else if (compact) 8 else 14
+        val topPad = if (h >= 600) 28 else if (compact) 8 else 12
+        val panelW = if (w >= 1100) 400 else (w * if (compact) 0.3f else 0.35f).toInt()
         val gridW = if (landscape) w - 2 * side - panelW - gap else w - 2 * side
-        cols = tileColumns(gridW)
-        wideTabs = gridW >= 600
-        val tabH = if (big) 60 else 56
+        val tabH = if (big) 60 else if (compact) 52 else 56
+        cols = if (compact) compactColumns(gridW, h - topPad - tabH - gap) else tileColumns(gridW)
+        wideTabs = !compact && gridW >= 600
         actionSp = if (big) 32f else 24f
 
         wallet = CoinBalance(this)
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(Button(context).apply { text = "Back"; pill(ButtonStyle.SECONDARY, if (big) 24f else 20f); setOnClickListener { finish() } },
-                LinearLayout.LayoutParams(-2, dp(tabH)))
-            addView(TextView(context).apply {
+            addView(Button(context).apply {
+                text = "Back"; pill(ButtonStyle.SECONDARY, if (big) 24f else 20f); leadingIcon(Icon.BACK, if (big) 28 else 24)
+                setOnClickListener { finish() }
+            }, LinearLayout.LayoutParams(-2, dp(tabH)))
+            if (compact) addView(tabRow(tabH), LinearLayout.LayoutParams(0, dp(tabH), 1f).apply { marginStart = dp(12); marginEnd = dp(12) })
+            else addView(TextView(context).apply {
                 text = "Cosmetics"; typeface = Fonts.displayBold; textSize = 44f; setTextColor(Palette.WHITE)
                 maxLines = 1; setPadding(dp(24), 0, dp(24), 0); gravity = Gravity.CENTER_VERTICAL
                 setAutoSizeTextTypeUniformWithConfiguration(24, 44, 2, TypedValue.COMPLEX_UNIT_SP)
@@ -80,25 +89,25 @@ class CosmeticsActivity : HopperActivity() {
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Palette.SCREEN)
-            setPadding(dp(side), dp(if (h >= 600) 28 else 12), dp(side), 0)
+            setPadding(dp(side), dp(topPad), dp(side), 0)
             addView(header)
             val body = LinearLayout(context).apply { orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
-            val panel = previewPanel(landscape, big)
+            val panel = previewPanel(landscape, compact)
             val right = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(tabRow(tabH), LinearLayout.LayoutParams(-1, -2))
+                if (!compact) addView(tabRow(tabH), LinearLayout.LayoutParams(-1, -2))
                 scroll = ScrollView(context).apply {
                     isVerticalFadingEdgeEnabled = true // hints that there is more below
-                    setFadingEdgeLength(dp(48))
+                    setFadingEdgeLength(dp(if (compact) 20 else 48))
                     clipToPadding = false
-                    setPadding(0, 0, 0, dp(24))
+                    setPadding(0, 0, 0, dp(if (compact) 8 else 24))
                     grid = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
                     addView(grid)
                 }
-                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(if (big) 16 else 10) })
+                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { if (!compact) topMargin = dp(if (big) 16 else 10) })
             }
             if (landscape) {
-                body.addView(panel, LinearLayout.LayoutParams(dp(panelW), -1).apply { bottomMargin = dp(if (big) 32 else 12) })
+                body.addView(panel, LinearLayout.LayoutParams(dp(panelW), -1).apply { bottomMargin = dp(if (big) 32 else if (compact) 8 else 12) })
                 body.addView(right, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(gap) })
             } else {
                 body.addView(panel, LinearLayout.LayoutParams(-1, dp(if (big) 280 else 196)))
@@ -119,7 +128,7 @@ class CosmeticsActivity : HopperActivity() {
         out.putString(KEY_ITEM, selected.id)
     }
 
-    private fun previewPanel(landscape: Boolean, big: Boolean): View {
+    private fun previewPanel(landscape: Boolean, compact: Boolean): View {
         scene = PreviewScene(this)
         chip = TextView(this).apply {
             text = "Trying on"; typeface = Fonts.bodyHeavy; textSize = if (big) 16f else 13f; setTextColor(Palette.INK)
@@ -134,7 +143,7 @@ class CosmeticsActivity : HopperActivity() {
         val nameSp = if (big) 40 else if (landscape) 24 else 26
         name = TextView(this).apply {
             typeface = Fonts.displayBold; setTextColor(Palette.WHITE); textSize = nameSp.toFloat(); includeFontPadding = false
-            maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+            maxLines = if (compact) 1 else 2; ellipsize = TextUtils.TruncateAt.END
             if (!landscape) setAutoSizeTextTypeUniformWithConfiguration(16, nameSp, 1, TypedValue.COMPLEX_UNIT_SP)
         }
         action = Button(this).apply {
@@ -142,12 +151,13 @@ class CosmeticsActivity : HopperActivity() {
             setAutoSizeTextTypeUniformWithConfiguration(14, actionSp.toInt(), 1, TypedValue.COMPLEX_UNIT_SP)
             setOnClickListener { act() }
         }
-        val pad = dp(if (big) 24 else 14)
+        val pad = dp(if (big) 24 else if (compact) 10 else 14)
         val info = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
             addView(name, if (landscape) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(action, LinearLayout.LayoutParams(-1, dp(if (big) 80 else if (landscape) 60 else 64)).apply { topMargin = dp(if (big) 18 else 10) })
+            addView(action, LinearLayout.LayoutParams(-1, dp(if (big) 80 else if (compact) 56 else if (landscape) 60 else 64))
+                .apply { topMargin = dp(if (big) 18 else if (compact) 8 else 10) })
         }
         return LinearLayout(this).apply {
             background = rounded(Palette.PANEL, Palette.LINE, dp(if (big) 32 else 26))
@@ -221,15 +231,26 @@ class CosmeticsActivity : HopperActivity() {
         val state = stateOf(selected)
         chip.visibility = if (state == WardrobeAction.WEARING) View.INVISIBLE else View.VISIBLE
         name.text = selected.name
+        val price = selected.price
         val (label, style) = when (state) {
             WardrobeAction.WEARING -> "Wearing" to ButtonStyle.EQUIPPED
             WardrobeAction.WEAR -> "Wear" to ButtonStyle.PRIMARY
-            WardrobeAction.BUY -> "Buy · ${selected.price}" to ButtonStyle.PRIMARY
-            WardrobeAction.LOCKED -> "${selected.price} coins" to ButtonStyle.LOCKED
+            WardrobeAction.BUY -> "Buy $price" to ButtonStyle.PRIMARY
+            WardrobeAction.LOCKED -> "$price" to ButtonStyle.LOCKED
         }
         action.text = label
+        action.contentDescription = when (state) {
+            WardrobeAction.BUY -> "Buy for $price coins"
+            WardrobeAction.LOCKED -> "$price coins, locked"
+            else -> null // the text says it
+        }
         action.pill(style, actionSp)
         action.setPadding(dp(12), 0, dp(12), action.paddingBottom)
+        action.leadingIcon(when (state) {
+            WardrobeAction.BUY -> Icon.COIN
+            WardrobeAction.LOCKED -> Icon.LOCK
+            else -> null
+        }, if (big) 34 else 26)
         action.isEnabled = state == WardrobeAction.WEAR || state == WardrobeAction.BUY
         for (t in tiles) t.bind(t.item.id == selected.id, stateOf(t.item))
     }

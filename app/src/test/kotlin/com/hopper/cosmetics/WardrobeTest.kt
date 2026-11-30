@@ -17,4 +17,11 @@ class WardrobeTest {
         assertEquals(4, tileColumns(538))   // phone landscape
         assertEquals(6, tileColumns(752))   // tablet landscape
     }
+
+    @Test fun compactColumnsFitThreeRowsWithoutShrinkingTilesTooFar() {
+        assertEquals(6, compactColumns(600, 343))  // phone landscape, 411 dp tall: 100 dp tiles, 3 rows = 300 dp
+        assertEquals(6, compactColumns(600, 319))  // same phone minus a status bar
+        assertEquals(6, compactColumns(600, 200))  // too short for 3 rows: capped at 96+ dp tiles
+        assertEquals(3, compactColumns(300, 600))  // never below 3
+    }
 }
