@@ -64,8 +64,11 @@ fun drawHopper(
     c.restoreToCount(save)
 }
 
-/** A hat sitting on the top of the head of a character of radius [r] at ([x],[y]). */
-private fun drawHat(c: Canvas, x: Float, y: Float, r: Float, hat: Hat, color: Int, accent: Int, p: Paint) {
+/**
+ * A hat for a character of radius [r] centred at ([x],[y]): it sits on the head, spanning about
+ * y - 1.9r .. y - 0.7r. To draw a hat on its own (store tiles), pick ([x],[y]) so that band lands where you want it.
+ */
+fun drawHat(c: Canvas, x: Float, y: Float, r: Float, hat: Hat, color: Int, accent: Int, p: Paint) {
     when (hat) {
         Hat.NONE -> Unit
         Hat.PARTY -> {

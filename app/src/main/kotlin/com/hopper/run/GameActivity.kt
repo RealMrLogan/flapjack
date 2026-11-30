@@ -25,8 +25,9 @@ class GameActivity : HopperActivity() {
             onIdleChanged = { idle -> menu.visibility = if (idle) View.VISIBLE else View.INVISIBLE })
         setContentView(FrameLayout(this).apply {
             addView(game)
-            addView(menu, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.END).apply { setMargins(0, dp(28), dp(32), 0) })
+            // Fixed height so GameView knows where it ends and keeps the score below it on narrow screens.
+            addView(menu, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, dp(MENU_H_DP),
+                Gravity.TOP or Gravity.END).apply { setMargins(0, dp(MENU_TOP_DP), dp(32), 0) })
         })
     }
 }

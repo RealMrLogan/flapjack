@@ -2,7 +2,9 @@ package com.hopper
 
 import android.content.res.AssetManager
 import android.graphics.Color
+import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
@@ -59,26 +61,35 @@ enum class ButtonStyle(val fill: Int, val text: Int, val stroke: Int, val shadow
     LOCKED(Palette.QUIET, Palette.MUTED, 0, 0),
 }
 
-/** Restyles a platform Button as a design pill. Pressed: the face drops onto its lip. */
-fun Button.pill(style: ButtonStyle, textSp: Float = 22f) {
-    val lip = if (style.shadow != 0) context.dp(5) else 0
-    val stroke = context.dp(2)
+/** Height of the solid lip under a pill of this style, in px. */
+fun Context.pillLip(style: ButtonStyle) = if (style.shadow != 0) dp(5) else 0
+
+/** The pill background for [style]; works on any View (ImageButton tabs too). Pressed: the face drops onto its lip. */
+fun Context.pillBackground(style: ButtonStyle): Drawable {
+    val lip = pillLip(style)
+    val radius = 999f * resources.displayMetrics.density // clamps to a full pill
     fun face() = GradientDrawable().apply {
-        cornerRadius = 999f * resources.displayMetrics.density // clamps to a full pill
+        cornerRadius = radius
         setColor(style.fill)
-        if (style.stroke != 0) setStroke(stroke, style.stroke)
+        if (style.stroke != 0) setStroke(dp(2), style.stroke)
     }
     fun layered(pressed: Boolean): LayerDrawable {
-        val shadow = GradientDrawable().apply { cornerRadius = 999f * resources.displayMetrics.density; setColor(style.shadow) }
+        val shadow = GradientDrawable().apply { cornerRadius = radius; setColor(style.shadow) }
         return LayerDrawable(arrayOf(shadow, face())).apply {
             setLayerInset(0, 0, lip, 0, 0)
             if (pressed) setLayerInset(1, 0, lip, 0, 0) else setLayerInset(1, 0, 0, 0, lip)
         }
     }
-    background = if (lip == 0) face() else StateListDrawable().apply {
+    return if (lip == 0) face() else StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_pressed), layered(pressed = true))
         addState(intArrayOf(), layered(pressed = false))
     }
+}
+
+/** Restyles a platform Button as a design pill. */
+fun Button.pill(style: ButtonStyle, textSp: Float = 22f) {
+    val lip = context.pillLip(style)
+    background = context.pillBackground(style)
     stateListAnimator = null // drop Material's elevation shadow
     isAllCaps = false
     typeface = Fonts.display
