@@ -1,5 +1,7 @@
 package com.hopper.cosmetics
 
+import com.hopper.Slot
+
 /** What the wardrobe offers for an item: drives the big action button and the tile badges. */
 enum class WardrobeAction { WEARING, WEAR, BUY, LOCKED }
 
@@ -21,3 +23,9 @@ fun compactColumns(widthDp: Int, heightDp: Int, rows: Int = 3, minTileDp: Int = 
     val fit = (widthDp * rows + heightDp - 1) / maxOf(1, heightDp) // ceil(width / (height / rows))
     return fit.coerceIn(3, maxOf(3, widthDp / minTileDp))
 }
+
+const val TAB_GAP_DP = 8
+
+/** Slot tabs per row in a [widthDp]-wide tab area: all in one row if each gets [minTabDp], else two rows. */
+fun tabsPerRow(widthDp: Int, minTabDp: Int = 56, count: Int = Slot.entries.size) =
+    if (widthDp - (count - 1) * TAB_GAP_DP >= count * minTabDp) count else (count + 1) / 2

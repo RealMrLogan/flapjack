@@ -11,6 +11,7 @@ import com.hopper.Fonts
 import com.hopper.Palette
 import com.hopper.drawCoin
 import com.hopper.Cosmetic
+import com.hopper.Outfit
 import com.hopper.drawSkyDecor
 import com.hopper.drawHopper
 import com.hopper.drawPillarDown
@@ -18,7 +19,7 @@ import com.hopper.drawPillarUp
 import com.hopper.mix
 
 /** What the player is wearing; the game doesn't know where it comes from. */
-class Skin(val body: Cosmetic, val hat: Cosmetic, val background: Cosmetic, val coin: Cosmetic, val obstacle: Cosmetic)
+class Skin(val outfit: Outfit, val background: Cosmetic, val coin: Cosmetic, val obstacle: Cosmetic)
 
 private fun paint(color: Int, face: Typeface? = null, center: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     this.color = color
@@ -240,7 +241,7 @@ class GameView(
 
         // Nose up when rising: a flap (-0.75h/s) gives ~-25°, a long fall tips to 60°.
         val tilt = (r.vel / h * 40f).coerceIn(-25f, 60f)
-        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.body, skin.hat, r.phase == Phase.DEAD, fill) // hats are drawing only: collisions use r.radius
+        drawHopper(c, r.birdX, r.birdY, r.radius, tilt, skin.outfit, r.phase == Phase.DEAD, fill) // hats are drawing only: collisions use r.radius
 
         if (r.phase == Phase.DEAD && r.sinceDeath < BURST_S) {
             // Burst at the hit point: a flash that shrinks while a ring expands, both fading out.

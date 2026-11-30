@@ -14,6 +14,7 @@ import com.hopper.pill
 import com.hopper.cosmetics.PrefsProfileStore
 import com.hopper.cosmetics.Shop
 import com.hopper.Slot
+import com.hopper.Outfit
 
 /** Composition root for a run: the only place that knows both the game and the cosmetics. */
 class GameActivity : HopperActivity() {
@@ -35,6 +36,6 @@ class GameActivity : HopperActivity() {
 }
 
 private fun Shop.skin() = Skin(
-    body = equipped(Slot.BODY), hat = equipped(Slot.HAT), background = equipped(Slot.BACKGROUND),
+    outfit = Outfit(::equipped), background = equipped(Slot.BACKGROUND),
     coin = equipped(Slot.COIN), obstacle = equipped(Slot.OBSTACLE),
 )

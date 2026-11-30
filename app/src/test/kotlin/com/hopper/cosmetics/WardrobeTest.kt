@@ -24,4 +24,12 @@ class WardrobeTest {
         assertEquals(6, compactColumns(600, 200))  // too short for 3 rows: capped at 96+ dp tiles
         assertEquals(3, compactColumns(300, 600))  // never below 3
     }
+
+    @Test fun tabsShowInOneRowWhenEachGetsRoomElseTwoRowsOfFour() {
+        assertEquals(8, tabsPerRow(760)) // tablet landscape grid column: 88 dp tabs
+        assertEquals(8, tabsPerRow(736)) // tablet portrait: 85 dp tabs
+        assertEquals(4, tabsPerRow(379)) // phone portrait: 2 rows of 89 dp tabs
+        assertEquals(4, tabsPerRow(503)) // just short of 8 x 56 dp + gaps
+        assertEquals(8, tabsPerRow(504))
+    }
 }

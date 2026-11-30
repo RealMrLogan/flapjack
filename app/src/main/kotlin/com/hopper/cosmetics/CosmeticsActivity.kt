@@ -11,7 +11,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -47,7 +46,7 @@ class CosmeticsActivity : HopperActivity() {
     private lateinit var selected: Cosmetic
     private var cols = 3
     private var actionSp = 24f
-    private var wideTabs = false
+    private var perRow = Slot.entries.size
     private var big = false
 
     override fun onCreate(b: Bundle?) {
@@ -69,7 +68,7 @@ class CosmeticsActivity : HopperActivity() {
         val gridW = if (landscape) w - 2 * side - panelW - gap else w - 2 * side
         val tabH = if (big) 60 else if (compact) 52 else 56
         cols = if (compact) compactColumns(gridW, h - topPad - tabH - gap) else tileColumns(gridW)
-        wideTabs = !compact && gridW >= 600
+        if (!compact) perRow = tabsPerRow(gridW) // the header row (compact) always has room for one row
         actionSp = if (big) 32f else 24f
 
         wallet = CoinBalance(this)
@@ -176,26 +175,24 @@ class CosmeticsActivity : HopperActivity() {
         }
     }
 
-    /** Label pills when there's room, else equal-width picture buttons. */
+    /** Equal-width picture buttons, [tabsPerRow] to a row: every tab always shows, no scrolling. */
     private fun tabRow(tabH: Int): View {
-        val row = LinearLayout(this)
-        for (s in Slot.entries) {
-            val icon = SlotIcon(s, dp(30), dot = wideTabs)
-            icons += icon
-            val tab = if (wideTabs) Button(this).apply {
-                text = s.title
-                setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null)
-                compoundDrawablePadding = dp(8)
-            } else ImageButton(this).apply {
-                setImageDrawable(icon); scaleType = ImageView.ScaleType.CENTER; contentDescription = s.title; stateListAnimator = null
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (chunk in Slot.entries.chunked(perRow)) {
+            val row = LinearLayout(this)
+            for ((i, s) in chunk.withIndex()) {
+                val icon = SlotIcon(s, dp(30))
+                icons += icon
+                val tab = ImageButton(this).apply {
+                    setImageDrawable(icon); scaleType = ImageView.ScaleType.CENTER; contentDescription = s.title; stateListAnimator = null
+                    setOnClickListener { pickSlot(s) }
+                }
+                tabs += tab
+                row.addView(tab, LinearLayout.LayoutParams(0, dp(tabH), 1f).apply { if (i > 0) marginStart = dp(TAB_GAP_DP) })
             }
-            tab.setOnClickListener { pickSlot(s) }
-            tabs += tab
-            row.addView(tab,
-                if (wideTabs) LinearLayout.LayoutParams(-2, dp(tabH)).apply { if (s.ordinal > 0) marginStart = dp(10) }
-                else LinearLayout.LayoutParams(0, dp(tabH), 1f).apply { if (s.ordinal > 0) marginStart = dp(8) })
+            rows.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (rows.childCount > 0) topMargin = dp(TAB_GAP_DP) })
         }
-        return if (wideTabs) HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) } else row
+        return rows
     }
 
     private fun styleTabs() {
@@ -203,10 +200,7 @@ class CosmeticsActivity : HopperActivity() {
             val on = s == slot
             val style = if (on) ButtonStyle.TAB_ON else ButtonStyle.TAB_OFF
             val tab = tabs[s.ordinal]
-            if (tab is Button) {
-                tab.pill(style, 20f)
-                tab.setPadding(dp(12), 0, dp(18), 0)
-            } else tab.background = pillBackground(style)
+            tab.background = pillBackground(style)
             tab.isSelected = on // TalkBack says "selected"
             icons[s.ordinal].on = on
         }
@@ -215,7 +209,7 @@ class CosmeticsActivity : HopperActivity() {
     /** Rebuilds the tiles for the current slot, in rows of [cols]. */
     private fun fillGrid() {
         grid.removeAllViews()
-        tiles = Catalog.all.filter { it.slot == slot }.map { c -> ItemTile(this, c).apply { setOnClickListener { pick(c) } } }
+        tiles = Catalog.all.filter { it.slot == slot }.map { c -> ItemTile(this, c, shop::equipped).apply { setOnClickListener { pick(c) } } }
         for (rowTiles in tiles.chunked(cols)) {
             val row = LinearLayout(this).apply { clipChildren = false }
             for (t in rowTiles) row.addView(t, LinearLayout.LayoutParams(0, -2, 1f))

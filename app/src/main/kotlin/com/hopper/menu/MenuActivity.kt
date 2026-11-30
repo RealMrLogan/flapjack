@@ -21,7 +21,7 @@ import com.hopper.cosmetics.Shop
 import com.hopper.Slot
 import com.hopper.cosmetics.SpriteView
 import com.hopper.dp
-import com.hopper.Cosmetic
+import com.hopper.Outfit
 import com.hopper.drawHopper
 import com.hopper.pill
 import com.hopper.run.GameActivity
@@ -60,8 +60,7 @@ class MenuActivity : HopperActivity() {
     private lateinit var tagline: TextView
     private lateinit var buttons: LinearLayout
     private lateinit var column: LinearLayout
-    private var body: Cosmetic? = null
-    private var hat: Cosmetic? = null
+    private var outfit: Outfit? = null
     private var headW = 0f
     private var headH = 0f
     private var fitW = -1
@@ -74,7 +73,7 @@ class MenuActivity : HopperActivity() {
         // Drawn relative to the view height (176 dp at design size), so it scales with the column.
         hopper = SpriteView(this) { c, p ->
             val u = height / 176f // px per design dp: the view is 176 dp tall at design size
-            body?.let { drawHopper(c, width / 2f, height - 60 * u, 52 * u, -12f, it, hat, false, p) }
+            outfit?.let { drawHopper(c, width / 2f, height - 60 * u, 52 * u, -12f, it, false, p) }
         }
         title = TextView(this).apply {
             text = "Hopper"; typeface = Fonts.displayBold; textSize = 128f; setTextColor(Palette.WHITE)
@@ -170,8 +169,7 @@ class MenuActivity : HopperActivity() {
         val bg = shop.equipped(Slot.BACKGROUND)
         val obs = shop.equipped(Slot.OBSTACLE)
         backdrop.setLooks(bg, obs)
-        body = shop.equipped(Slot.BODY)
-        hat = shop.equipped(Slot.HAT)
+        outfit = Outfit(shop::equipped)
         hopper.invalidate()
     }
 

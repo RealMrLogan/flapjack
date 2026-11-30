@@ -15,42 +15,21 @@ fun mix(a: Int, b: Int, t: Float): Int {
     return ch(24) or ch(16) or ch(8) or ch(0)
 }
 
-/** Wing shade for a body colour. */
-fun wingOf(body: Int) = mix(body, 0xFF000000.toInt(), 0.12f)
-
 /**
- * The character: body circle of radius [r] centred at ([x],[y]) in [body]'s colours and pattern, wing, eye, beak,
- * and [hat] (null or "No hat" = bare head).
- * [tiltDeg] rotates it (nose up is negative). [dead] draws X eyes.
+ * The character: body circle of radius [r] centred at ([x],[y]) in the body's colours and pattern, then wing, eye,
+ * beak (Wings.kt, Eyes.kt, Beaks.kt) and hat (null or "No hat" = bare head; hats sit in y−2.1r..y−0.6r).
+ * [tiltDeg] rotates it (nose up is negative). [dead] draws the eye's dead variant.
  */
-fun drawHopper(c: Canvas, x: Float, y: Float, r: Float, tiltDeg: Float, body: Cosmetic, hat: Cosmetic?, dead: Boolean, p: Paint) {
-    val eye = body.accent
+fun drawHopper(c: Canvas, x: Float, y: Float, r: Float, tiltDeg: Float, outfit: Outfit, dead: Boolean, p: Paint) {
+    val body = outfit.body
     val save = c.save()
     c.rotate(tiltDeg, x, y)
     p.color = body.color
     c.drawCircle(x, y, r, p)
     drawBodyPattern(c, x, y, r, body, p)
-    p.color = wingOf(body.color)
-    c.drawRoundRect(x - 1.214f * r, y - 0.357f * r, x - 0.214f * r, y + 0.286f * r, 0.32f * r, 0.32f * r, p)
-    val ex = x + 0.4f * r
-    val ey = y - 0.29f * r
-    if (dead) {
-        p.color = eye
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 0.2f * r
-        p.strokeCap = Paint.Cap.ROUND
-        val d = 0.22f * r
-        c.drawLine(ex - d, ey - d, ex + d, ey + d, p)
-        c.drawLine(ex - d, ey + d, ex + d, ey - d, p)
-        p.style = Paint.Style.FILL
-    } else {
-        p.color = Palette.WHITE
-        c.drawCircle(ex, ey, 0.32f * r, p)
-        p.color = eye
-        c.drawCircle(x + 0.5f * r, ey, 0.143f * r, p)
-    }
-    p.color = Palette.CORAL
-    c.drawRoundRect(x + 0.714f * r, y + 0.07f * r, x + 1.25f * r, y + 0.39f * r, 0.16f * r, 0.16f * r, p)
-    if (hat != null) drawHat(c, x, y, r, hat, p)
+    drawWing(c, x, y, r, outfit.wing, body, p)
+    drawEye(c, x, y, r, outfit.eye, body, dead, p)
+    drawBeak(c, x, y, r, outfit.beak, p)
+    outfit.hat?.let { drawHat(c, x, y, r, it, p) }
     c.restoreToCount(save)
 }

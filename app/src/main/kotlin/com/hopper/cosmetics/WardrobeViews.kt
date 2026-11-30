@@ -25,6 +25,8 @@ import com.hopper.drawPillarUp
 import com.hopper.mix
 import com.hopper.drawSkyDecor
 import com.hopper.GOLD_COIN
+import com.hopper.Outfit
+import com.hopper.wingOf
 
 /*
  * The wardrobe's custom views. Each draws itself with preallocated Paints/RectF/Path and allocates nothing in draw().
@@ -32,8 +34,11 @@ import com.hopper.GOLD_COIN
 
 private fun View.px(dp: Float) = dp * resources.displayMetrics.density
 
-/** One item in the grid: a single square View drawing the item's art, border, wearing check and price badge. */
-class ItemTile(c: Context, val item: Cosmetic) : View(c) {
+/**
+ * One item in the grid: a single square View drawing the item's art, border, wearing check and price badge.
+ * Character parts are shown on the character, wearing what [wearer] gives for the other parts (no hat).
+ */
+class ItemTile(c: Context, val item: Cosmetic, wearer: (Slot) -> Cosmetic) : View(c) {
     private var picked = false
     private var action = WardrobeAction.WEAR
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -47,6 +52,8 @@ class ItemTile(c: Context, val item: Cosmetic) : View(c) {
     private val r = RectF()
     private val sky = Path()
     private val check = Path()
+    private val frame = Path()
+    private val outfit = { s: Slot -> if (s == item.slot) item else wearer(s) }.let { Outfit(it(Slot.BODY), it(Slot.EYE), it(Slot.WING), it(Slot.BEAK), null) }
     private var dash: DashPathEffect? = null
 
     init {
@@ -81,6 +88,8 @@ class ItemTile(c: Context, val item: Cosmetic) : View(c) {
         r.set(box.centerX() - 38 * u, box.centerY() - 38 * u, box.centerX() + 38 * u, box.centerY() + 38 * u)
         sky.reset()
         sky.addRoundRect(r, 14 * u, 14 * u, Path.Direction.CW)
+        frame.reset()
+        frame.addRoundRect(box, px(22f), px(22f), Path.Direction.CW)
         dash = DashPathEffect(floatArrayOf(9 * u, 7 * u), 0f)
         // Check mark from a 24-unit icon, 18 dp across, centred on the badge.
         val s = px(18f) / 24
@@ -134,7 +143,11 @@ class ItemTile(c: Context, val item: Cosmetic) : View(c) {
         val cx = box.centerX()
         val cy = box.centerY()
         when (item.slot) {
-            Slot.BODY -> drawHopper(c, cx - 2 * u, cy, 28 * u, 0f, item, null, false, fill)
+            Slot.BODY -> drawHopper(c, cx - 2 * u, cy, 28 * u, 0f, outfit, false, fill)
+            // Zoomed in so the part sits in the middle of the tile; the rest of the character is cut off by the tile.
+            Slot.EYE -> { c.clipPath(frame); val hr = 56 * u; drawHopper(c, cx - 0.45f * hr, cy + 0.29f * hr, hr, 0f, outfit, false, fill) }
+            Slot.BEAK -> { c.clipPath(frame); val hr = 48 * u; drawHopper(c, cx - 0.98f * hr, cy - 0.23f * hr, hr, 0f, outfit, false, fill) }
+            Slot.WING -> { c.clipPath(frame); val hr = 44 * u; drawHopper(c, cx + 0.714f * hr, cy + 0.035f * hr, hr, 0f, outfit, false, fill) }
             Slot.HAT -> if (item.hat == Hat.NONE) {
                 line.color = Palette.MUTED
                 line.strokeWidth = 4 * u
@@ -197,12 +210,11 @@ class ItemTile(c: Context, val item: Cosmetic) : View(c) {
     }
 }
 
-/** The try-on scene: sky, hill, ground, a pillar pair with a coin, and the character wearing its body + hat. */
+/** The try-on scene: sky, hill, ground, a pillar pair with a coin, and the character in its outfit. */
 class PreviewScene(c: Context) : View(c) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val oval = RectF()
-    private lateinit var body: Cosmetic
-    private lateinit var hat: Cosmetic
+    private lateinit var outfit: Outfit
     private lateinit var bg: Cosmetic
     private lateinit var coin: Cosmetic
     private lateinit var obstacle: Cosmetic
@@ -210,12 +222,12 @@ class PreviewScene(c: Context) : View(c) {
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO } // the name and button say it
 
     fun show(look: (Slot) -> Cosmetic) {
-        body = look(Slot.BODY); hat = look(Slot.HAT); bg = look(Slot.BACKGROUND); coin = look(Slot.COIN); obstacle = look(Slot.OBSTACLE)
+        outfit = Outfit(look); bg = look(Slot.BACKGROUND); coin = look(Slot.COIN); obstacle = look(Slot.OBSTACLE)
         invalidate()
     }
 
     override fun onDraw(c: Canvas) {
-        if (!::body.isInitialized) return
+        if (!::outfit.isInitialized) return
         val w = width.toFloat()
         val h = height.toFloat()
         c.drawColor(bg.color)
@@ -237,14 +249,14 @@ class PreviewScene(c: Context) : View(c) {
         drawCoin(c, px0 + pw / 2, 0.37f * h, 0.45f * pw, coin, fill)
 
         val r = minOf(0.25f * w, 0.19f * h)
-        drawHopper(c, 0.4f * w, 0.58f * h, r, -8f, body, hat, false, fill)
+        drawHopper(c, 0.4f * w, 0.58f * h, r, -8f, outfit, false, fill)
     }
 }
 
 private val ICON_PILLAR = Cosmetic("icon_pillar", Slot.OBSTACLE, "", 0, Palette.MINT, 0xFF4FB88C.toInt())
 
-/** Small picture for a slot's tab. [dot]: drawn on a round chip (label tabs); without it the picture fills the icon. */
-class SlotIcon(private val slot: Slot, private val size: Int, private val dot: Boolean) : Drawable() {
+/** Small picture for a slot's tab, filling the icon. [on]: the tab is selected (its background is coral). */
+class SlotIcon(private val slot: Slot, private val size: Int) : Drawable() {
     var on = false
         set(v) { field = v; invalidateSelf() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -257,16 +269,27 @@ class SlotIcon(private val slot: Slot, private val size: Int, private val dot: B
         val b = bounds
         val cx = b.exactCenterX()
         val cy = b.exactCenterY()
-        var q = minOf(b.width(), b.height()) / 30f
-        if (dot) {
-            p.color = if (on) Palette.INK else Palette.QUIET
-            c.drawCircle(cx, cy, 15 * q, p)
-            q *= 0.65f
-        }
+        val q = minOf(b.width(), b.height()) / 30f
         when (slot) {
             Slot.BODY -> { p.color = Palette.SUN; c.drawCircle(cx, cy, 13 * q, p) }
+            Slot.EYE -> {
+                p.color = Palette.WHITE; c.drawCircle(cx, cy, 13 * q, p)
+                p.color = Palette.INK; c.drawCircle(cx + 4 * q, cy, 6 * q, p)
+            }
+            Slot.BEAK -> {
+                p.color = if (on) Palette.INK else Palette.CORAL // a coral beak would vanish on the coral tab
+                path.reset()
+                path.moveTo(cx - 11 * q, cy - 11 * q); path.lineTo(cx + 14 * q, cy); path.lineTo(cx - 11 * q, cy + 11 * q); path.close()
+                c.drawPath(path, p)
+            }
+            Slot.WING -> { // three feathers, longest on top
+                p.color = wingOf(Palette.SUN)
+                c.drawRoundRect(cx - 14 * q, cy - 12 * q, cx + 13 * q, cy - 4 * q, 4 * q, 4 * q, p)
+                c.drawRoundRect(cx - 8 * q, cy - 4 * q, cx + 13 * q, cy + 4 * q, 4 * q, 4 * q, p)
+                c.drawRoundRect(cx - 2 * q, cy + 4 * q, cx + 13 * q, cy + 12 * q, 4 * q, 4 * q, p)
+            }
             Slot.HAT -> {
-                p.color = if (on && !dot) Palette.INK else Palette.CORAL // a coral hat would vanish on the coral tab
+                p.color = if (on) Palette.INK else Palette.CORAL // a coral hat would vanish on the coral tab
                 path.reset()
                 path.moveTo(cx, cy - 15 * q); path.lineTo(cx + 13 * q, cy + 14 * q); path.lineTo(cx - 13 * q, cy + 14 * q); path.close()
                 c.drawPath(path, p)
