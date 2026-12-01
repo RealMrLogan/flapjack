@@ -40,7 +40,7 @@ fun coinScale(value: Int) = 1f + 0.2f * (value - 1)
 const val BURST_S = 0.4f
 const val RESTART_DELAY_S = 0.6f // so a panic tap right after dying doesn't skip the result
 
-enum class Phase { READY, PLAYING, DEAD }
+enum class Phase { READY, PLAYING, PAUSED, DEAD } // PAUSED: mid-run, waiting for a tap to carry on
 
 /**
  * One run of the game: pure simulation in pixels, no Android types, no allocations after construction.
@@ -69,6 +69,7 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
     var phase = Phase.READY; private set
     var score = 0; private set
     var coins = 0; private set
+    private var paid = 0 // coins already handed to the wallet
     var sinceDeath = 0f; private set
     var sinceFlap = FLAP_S; private set // seconds since the last tap; FLAP_S or more = wing at rest
     var hatLift = 0f; private set       // 0..1: how far the hat floats off the head
@@ -90,6 +91,34 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
             Phase.DEAD -> if (canRestart) reset()
             else -> { phase = Phase.PLAYING; vel = FLAP * h; sinceFlap = 0f }
         }
+    }
+
+    /** Holds a live run still (app left, shade pulled down); the next tap carries on. */
+    fun pause() { if (phase == Phase.PLAYING) phase = Phase.PAUSED }
+
+    /** Coins earned since the last call, so leaving mid-run keeps them and nothing is paid twice. */
+    fun takeUnpaid(): Int = (coins - paid).also { paid = coins }
+
+    /**
+     * Carries [old] on at this run's size (rotation, split screen), paused. Everything is scaled by height,
+     * like the tuning; pipes keep their distance from the character and their order.
+     */
+    fun continueFrom(old: Run) {
+        if (old.phase == Phase.READY) return
+        val k = h / old.h
+        phase = if (old.phase == Phase.DEAD) Phase.DEAD else Phase.PAUSED
+        score = old.score; coins = old.coins; paid = old.paid; sinceDeath = old.sinceDeath
+        birdY = old.birdY * k; vel = old.vel * k; hatLift = old.hatLift; tiltDeg = old.tiltDeg
+        hit[0] = birdX + (old.hit[0] - old.birdX) * k; hit[1] = old.hit[1] * k
+        val order = (0 until old.n).sortedBy { old.px[it] } // allocates, but only on a resize
+        val m = minOf(n, old.n)
+        for (j in 0 until m) {
+            val i = order[j]
+            px[j] = birdX + (old.px[i] - old.birdX) * k
+            gapTop[j] = old.gapTop[i] * k; coinY[j] = old.coinY[i] * k
+            coinTaken[j] = old.coinTaken[i]; coinValue[j] = old.coinValue[i]; passed[j] = old.passed[i]
+        }
+        for (j in m until n) respawn(j, px[j - 1] + spacing)
     }
 
     fun step(dt: Float) {
@@ -115,13 +144,13 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
         for (i in 0 until n) {
             px[i] -= SPEED * h * dt
             if (px[i] + spacing < 0) respawn(i, px[i] + n * spacing) // pipe and its coin both off-screen
-            if (!passed[i] && px[i] + pipeW < birdX) { passed[i] = true; score++ }
             if (!coinTaken[i] && overlaps(birdX, birdY, radius, coinX(i), coinY[i], coinRadius(i))) { coinTaken[i] = true; coins += coinValue[i] }
             if (hits(birdX, birdY, radius, px[i], pipeW, gapTop[i], gapTop[i] + gap)) {
                 contact(birdX, birdY, px[i], pipeW, gapTop[i], gapTop[i] + gap, hit)
                 die()
                 return
             }
+            if (!passed[i] && px[i] + pipeW < birdX) { passed[i] = true; score++ } // after the hit test: a crash isn't a pass
         }
     }
 
@@ -131,7 +160,7 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
     }
 
     private fun reset() {
-        phase = Phase.READY; score = 0; coins = 0; sinceDeath = 0f
+        phase = Phase.READY; score = 0; coins = 0; paid = 0; sinceDeath = 0f
         birdY = h * 0.45f; vel = 0f; sinceFlap = FLAP_S; hatLift = 0f; tiltDeg = 0f
         for (i in 0 until n) respawn(i, w + h * 0.3f + i * spacing)
     }

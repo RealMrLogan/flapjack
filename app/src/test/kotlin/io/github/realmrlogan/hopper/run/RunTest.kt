@@ -145,3 +145,53 @@ class BonusCoinTest {
         assertEquals(3, r.coins)
     }
 }
+
+class RunPauseTest {
+    private fun run(w: Float = 1280f, h: Float = 800f) =
+        Run(w, h, kotlin.random.Random(1)).also { r -> for (i in 0 until r.n) r.px[i] = 1e6f + i * 1e3f }
+
+    @Test fun pauseHoldsStillAndATapCarriesOn() {
+        val r = run()
+        r.tap(); r.step(0.1f)
+        r.pause()
+        val y = r.birdY
+        r.step(1f)
+        assertEquals(Phase.PAUSED, r.phase)
+        assertEquals(y, r.birdY)
+        r.tap()
+        assertEquals(Phase.PLAYING, r.phase)
+    }
+
+    @Test fun coinsArePaidOnce() {
+        val r = run()
+        r.tap(); r.step(0f)
+        r.px[0] = r.birdX - (r.coinX(0) - r.px[0]); r.coinY[0] = r.birdY; r.coinValue[0] = 2
+        r.step(0.001f)
+        assertEquals(2, r.takeUnpaid())
+        assertEquals(0, r.takeUnpaid())
+    }
+
+    @Test fun aCrashIsNotAPass() {
+        val r = run()
+        r.tap(); r.step(0f)
+        r.px[0] = r.birdX - r.pipeW - 1f // centre just past the pipe, circle still over its edge
+        r.gapTop[0] = r.birdY + r.radius * 3 // inside the top pipe
+        r.step(0.001f)
+        assertEquals(Phase.DEAD, r.phase)
+        assertEquals(0, r.score)
+    }
+
+    @Test fun rotationKeepsTheRunPaused() {
+        val old = run(1280f, 800f)
+        old.tap(); old.step(0.1f)
+        old.px[0] = old.birdX + 200f; old.gapTop[0] = 300f
+        val r = Run(800f, 1280f, kotlin.random.Random(2))
+        r.continueFrom(old)
+        val k = 1280f / 800f
+        assertEquals(Phase.PAUSED, r.phase)
+        assertEquals(old.birdY * k, r.birdY, 1e-3f)
+        assertEquals(r.birdX + 200f * k, r.px[0], 1e-3f) // nearest pipe keeps its distance, scaled
+        assertEquals(300f * k, r.gapTop[0], 1e-3f)
+        for (j in 1 until r.n) assertTrue(r.px[j] > r.px[j - 1]) // still in order, so recycling stays even
+    }
+}

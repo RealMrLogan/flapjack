@@ -62,14 +62,14 @@ fun fitCard(w: Float, h: Float, floor: Float): CardFit {
 
 /**
  * Humble view: draws a [Run] and forwards taps. No bitmaps, no allocations per frame.
- * [onRunOver] gets the coins collected, once per run.
+ * [onCoinsEarned] gets coins as they are banked: when a run ends, or when it pauses because the app is left.
  * [onIdleChanged] says when the game is waiting for a tap (ready / result shown), so screen buttons can show.
  * The world is the 1280×800 design scaled by [s] = h/800; the HUD by [u] and the run-over card by [cu] (see [uiScale], [fitCard]).
  */
 class GameView(
     c: Context,
     private val skin: Skin,
-    private val onRunOver: (coins: Int) -> Unit,
+    private val onCoinsEarned: (coins: Int) -> Unit,
     private val onIdleChanged: (idle: Boolean) -> Unit,
 ) : View(c) {
     private val fill = paint(0)
@@ -130,7 +130,9 @@ class GameView(
     private var idle = true
 
     override fun onSizeChanged(nw: Int, nh: Int, ow: Int, oh: Int) {
+        val old = if (::run.isInitialized) run else null
         run = Run(nw.toFloat(), nh.toFloat())
+        old?.let { bank(); run.continueFrom(it) } // rotation or split screen: keep the run, paused
         bonusRing.strokeWidth = run.coinR * 0.18f
         bonusText.textSize = run.coinR * 1.25f
         bonusEdge.textSize = bonusText.textSize
@@ -201,7 +203,7 @@ class GameView(
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) { // two-thumb tapping
             run.tap()
             performClick()
             invalidate()
@@ -210,6 +212,24 @@ class GameView(
     }
 
     override fun performClick() = super.performClick()
+
+    /** Freezes a live run and banks its coins; the next tap carries on. Safe to call at any time. */
+    fun pause() {
+        if (!::run.isInitialized) return // before the first layout
+        run.pause()
+        bank()
+        invalidate()
+    }
+
+    private fun bank() {
+        val earned = run.takeUnpaid()
+        if (earned > 0) onCoinsEarned(earned)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) pause() // notification shade, a call, recents
+    }
 
     override fun onDetachedFromWindow() {
         Choreographer.getInstance().removeFrameCallback(nextFrame)
@@ -227,7 +247,7 @@ class GameView(
         if (wasPlaying && run.phase == Phase.DEAD) {
             resultText = "+${run.coins}"
             resultW = stat.measureText(resultText)
-            onRunOver(run.coins)
+            bank()
         }
 
         draw(c, run)
@@ -308,7 +328,7 @@ class GameView(
         drawCoin(c, 57 * u, 51 * u, 15 * u, skin.coin, fill)
         c.drawText(coinText, 82 * u, hudBase, hud)
 
-        if (r.phase == Phase.READY) shadowed(c, READY_TEXT, w / 2, readyBase, ready)
+        if (r.phase == Phase.READY || r.phase == Phase.PAUSED) shadowed(c, READY_TEXT, w / 2, readyBase, ready)
         else shadowed(c, scoreText, w / 2, scoreBase, score)
     }
 
