@@ -14,6 +14,8 @@ JAVA_HOME=/path/to/jdk17 ./gradlew testDebugUnitTest assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Debug builds install as `io.github.realmrlogan.hopper.debug` ("Hopper Dev"), beside the release app, with separate progress.
+
 ## Layout
 
 `app/src/main/kotlin/io/github/realmrlogan/hopper/`

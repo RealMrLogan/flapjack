@@ -14,6 +14,7 @@ android {
         targetSdk 35
         versionCode 1
         versionName '1.0'
+        manifestPlaceholders = [appLabel: 'Hopper']
     }
     signingConfigs {
         if (keyFile.exists()) release {
@@ -24,6 +25,7 @@ android {
         }
     }
     buildTypes {
+        debug { applicationIdSuffix '.debug'; manifestPlaceholders = [appLabel: 'Hopper Dev'] } // installs beside the release app instead of clashing with its signature
         release {
             minifyEnabled true
             shrinkResources true
