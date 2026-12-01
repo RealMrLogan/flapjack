@@ -1,9 +1,20 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 
-// Release key lives outside the repo; without it, assembleRelease yields an unsigned APK rather than a debug-signed one.
+// Release key lives outside the repo: CI passes it in env vars, a local build reads ~/.config/hopper-signing.
+// With neither, assembleRelease yields an unsigned APK rather than a debug-signed one.
 def keyProps = new Properties()
-def keyFile = new File(System.getProperty('user.home'), '.config/hopper-signing/keystore.properties')
-if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+if (System.getenv('HOPPER_KEYSTORE_PATH')) {
+    keyProps.storeFile = System.getenv('HOPPER_KEYSTORE_PATH')
+    keyProps.storePassword = System.getenv('HOPPER_KEYSTORE_PASSWORD')
+    keyProps.keyAlias = System.getenv('HOPPER_KEY_ALIAS')
+    keyProps.keyPassword = System.getenv('HOPPER_KEY_PASSWORD')
+} else {
+    def keyFile = new File(System.getProperty('user.home'), '.config/hopper-signing/keystore.properties')
+    if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+}
+
+// CI sets -PversionCode=<1000 + run number>; it must only ever go up, or installed copies refuse the update.
+def ciVersion = findProperty('versionCode')?.toString()?.toInteger()
 
 android {
     namespace 'io.github.realmrlogan.hopper'
@@ -12,12 +23,12 @@ android {
         applicationId 'io.github.realmrlogan.hopper'
         minSdk 33
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode ciVersion ?: 1
+        versionName ciVersion ? "1.${ciVersion - 1000}" : '1.0'
         manifestPlaceholders = [appLabel: 'Hopper']
     }
     signingConfigs {
-        if (keyFile.exists()) release {
+        if (keyProps.storeFile) release {
             storeFile file(keyProps.storeFile)
             storePassword keyProps.storePassword
             keyAlias keyProps.keyAlias
