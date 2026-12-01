@@ -16,6 +16,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Debug builds install as `io.github.realmrlogan.hopper.debug` ("Hopper Dev"), beside the release app, with separate progress.
 
+## Releasing
+
+Merging to `main` releases automatically: `.github/workflows/release.yml` runs the tests, then builds a signed APK. It publishes the APK as GitHub Release `v1.<run>` with the asset `hopper-1.<run>.apk`, then notifies the [Toybox](https://github.com/RealMrLogan/toybox) store. Changes that only touch docs (`*.md`) don't release.
+
+- **Version numbers:** `versionCode` is `1000 + the release workflow's run number`, passed in as `-PversionCode`, and `versionName` is `1.<run number>`. Local builds stay at 1 / `1.0`.
+- **Secrets:** the repo owner sets these in GitHub Actions secrets. Contributors don't need any of them, and pull requests run CI without them.
+  - `HOPPER_KEYSTORE_B64`, `HOPPER_KEYSTORE_PASSWORD`, `HOPPER_KEY_ALIAS` and `HOPPER_KEY_PASSWORD`: the release key.
+  - `TOYBOX_DISPATCH_TOKEN`: optional. Without it, the store is not notified.
+- **Never change** the signing key, the package name or the `versionCode` scheme. Installed copies only update when all three stay compatible; otherwise players have to uninstall and lose their progress. The release workflow fails if the APK isn't signed with the expected key.
+
 ## Layout
 
 `app/src/main/kotlin/io/github/realmrlogan/hopper/`

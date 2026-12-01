@@ -1,0 +1,91 @@
+name: Release
+
+# Every push to main ships a signed APK as a GitHub Release, then tells the Toybox store about it.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  # Installed copies only update to the same key: this is the release key's certificate.
+  SIGNER_SHA256: 10d673d23f60eeaf12512f9c2bdc2c8d4650fc6974102f98055c2193c5895d52
+  VERSION_NAME: 1.${{ github.run_number }}
+  TAG: v1.${{ github.run_number }}
+
+jobs:
+  release:
+    if: github.repository == 'RealMrLogan/hopper' # forks have no signing key
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+
+      # versionCode must only ever go up; 1000+ stays above the hand-built versionCode 1.
+      - name: Version
+        run: echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Test
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build signed APK
+        env:
+          HOPPER_KEYSTORE_B64: ${{ secrets.HOPPER_KEYSTORE_B64 }}
+          HOPPER_KEYSTORE_PASSWORD: ${{ secrets.HOPPER_KEYSTORE_PASSWORD }}
+          HOPPER_KEY_ALIAS: ${{ secrets.HOPPER_KEY_ALIAS }}
+          HOPPER_KEY_PASSWORD: ${{ secrets.HOPPER_KEY_PASSWORD }}
+        run: |
+          if [ -z "$HOPPER_KEYSTORE_B64" ]; then echo "::error::HOPPER_KEYSTORE_B64 secret is not set"; exit 1; fi
+          export HOPPER_KEYSTORE_PATH="$RUNNER_TEMP/hopper-release.jks"
+          printf '%s' "$HOPPER_KEYSTORE_B64" | base64 -d > "$HOPPER_KEYSTORE_PATH"
+          ./gradlew assembleRelease -PversionCode="$VERSION_CODE"
+          cp app/build/outputs/apk/release/app-release.apk "hopper-$VERSION_NAME.apk"
+
+      - name: Delete keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/hopper-release.jks"
+
+      - name: Check the signing key
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          certs=$("$apksigner" verify --print-certs "hopper-$VERSION_NAME.apk")
+          echo "$certs"
+          digests=$(echo "$certs" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p')
+          if [ "$digests" != "$SIGNER_SHA256" ]; then
+            echo "::error::APK is not signed with the release key (got: $digests)"
+            exit 1
+          fi
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG already released; skipping (re-run)."
+            exit 0
+          fi
+          gh release create "$TAG" "hopper-$VERSION_NAME.apk" --target "$GITHUB_SHA" --title "Hopper $VERSION_NAME" --generate-notes
+
+      - name: Notify Toybox
+        env:
+          GH_TOKEN: ${{ secrets.TOYBOX_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::TOYBOX_DISPATCH_TOKEN is not set; the store was not notified."
+            exit 0
+          fi
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg tag "$TAG" \
+            '{event_type: "game-released", client_payload: {repo: $repo, tag: $tag}}' |
+            gh api repos/RealMrLogan/toybox/dispatches --input -
