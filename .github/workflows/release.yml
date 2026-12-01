@@ -32,6 +32,8 @@ jobs:
           java-version: 17
           cache: gradle
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools # the default also asks for 'tools', which no longer exists
 
       # versionCode must only ever go up; 1000+ stays above the hand-built versionCode 1.
       - name: Version
