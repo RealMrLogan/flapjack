@@ -64,7 +64,8 @@ jobs:
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           certs=$("$apksigner" verify --print-certs "hopper-$VERSION_NAME.apk")
           echo "$certs"
-          digests=$(echo "$certs" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p')
+          # apksigner labels signers "Signer #1" or "V2 Signer" depending on version; every one must be the release key.
+          digests=$(echo "$certs" | sed -nE 's/^.*[Ss]igner.* certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' | sort -u)
           if [ "$digests" != "$SIGNER_SHA256" ]; then
             echo "::error::APK is not signed with the release key (got: $digests)"
             exit 1
