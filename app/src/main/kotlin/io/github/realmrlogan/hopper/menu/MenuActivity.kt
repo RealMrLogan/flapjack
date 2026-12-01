@@ -33,6 +33,7 @@ private const val BUTTONS_H = 84f + 16f + 68f + 16f + 60f
 private const val GAP = 40f                   // tagline → buttons (one column) or head → buttons (two columns)
 private const val MIN_BUTTON_K = 56f / 60f    // keeps the smallest button (Exit, 60) at 56 dp
 private const val MIN_ONE_COLUMN_K = 0.6f     // below this the head is too small; go side by side
+private const val MIN_K = 0.1f                 // tiny windows: shrink, never negative (negative sizes break layout)
 
 /** [k] scales the head (character, title, tagline); [buttonK] the buttons. */
 class MenuFit(val k: Float, val buttonK: Float, val twoColumns: Boolean)
@@ -46,9 +47,9 @@ fun fitMenu(availW: Float, availH: Float, reserve: Float, portrait: Boolean, hea
     val h1 = availH - if (portrait) 2 * reserve else 0f
     var k1 = h1 / (headH + GAP + BUTTONS_H)
     if (k1 < MIN_BUTTON_K) k1 = (h1 - BUTTONS_H * MIN_BUTTON_K) / (headH + GAP)
-    k1 = minOf(k1, availW / headW, 1f)
+    k1 = minOf(k1, availW / headW, 1f).coerceAtLeast(MIN_K)
     if (portrait || k1 >= MIN_ONE_COLUMN_K) return MenuFit(k1, maxOf(k1, MIN_BUTTON_K), false)
-    val k2 = minOf(availH / headH, (availW - BUTTONS_W * MIN_BUTTON_K) / (headW + GAP), 1f)
+    val k2 = minOf(availH / headH, (availW - BUTTONS_W * MIN_BUTTON_K) / (headW + GAP), 1f).coerceAtLeast(MIN_K)
     return if (k2 > k1) MenuFit(k2, MIN_BUTTON_K, true) else MenuFit(k1, MIN_BUTTON_K, false)
 }
 
@@ -65,6 +66,7 @@ class MenuActivity : HopperActivity() {
     private var headH = 0f
     private var fitW = -1
     private var fitH = -1
+    private var leaving = false // a double tap on Play would otherwise open two games
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -97,9 +99,9 @@ class MenuActivity : HopperActivity() {
         }
         buttons = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(button("Play", ButtonStyle.PRIMARY, 34f) { startActivity(Intent(context, GameActivity::class.java)) }
+            addView(button("Play", ButtonStyle.PRIMARY, 34f) { open(GameActivity::class.java) }
                 .apply { leadingIcon(Icon.PLAY, 32) })
-            addView(button("Cosmetics", ButtonStyle.SECONDARY, 26f) { startActivity(Intent(context, CosmeticsActivity::class.java)) })
+            addView(button("Cosmetics", ButtonStyle.SECONDARY, 26f) { open(CosmeticsActivity::class.java) })
             addView(button("Exit", ButtonStyle.GHOST, 22f) { finishAndRemoveTask() }) // back to the parent launcher
         }
         column = LinearLayout(this).apply {
@@ -161,8 +163,15 @@ class MenuActivity : HopperActivity() {
         }
     }
 
+    private fun open(screen: Class<*>) {
+        if (leaving) return
+        leaving = true
+        startActivity(Intent(this, screen))
+    }
+
     override fun onResume() {
         super.onResume()
+        leaving = false
         // Re-read: a run or a purchase may have changed the profile.
         val shop = Shop(PrefsProfileStore(this))
         coins.show(shop.coins)

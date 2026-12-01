@@ -31,3 +31,8 @@ class FitMenuTest {
         assertTrue(it.k > 0.6f)
     }
 }
+
+class FitMenuTinyTest {
+    @Test fun tinyWindowsNeverGoNegative() =
+        fitMenu(300f, 100f, 88f, portrait = true, headW = 460f, headH = 380f).let { assertTrue(it.k > 0f && it.buttonK > 0f) }
+}
