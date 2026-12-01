@@ -7,7 +7,7 @@ Tap-to-fly Android game for kids. Built for low-end Android 13 tablets and adapt
 
 ## Build
 
-Needs JDK 17 and the Android SDK (platform 35). Put the SDK path in `local.properties`.
+Needs JDK 17 and the Android SDK (platform 37). Put the SDK path in `local.properties`.
 
 ```sh
 JAVA_HOME=/path/to/jdk17 ./gradlew testDebugUnitTest assembleDebug
