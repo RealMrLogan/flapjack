@@ -25,7 +25,7 @@ android {
     compileSdk = 37
     defaultConfig {
         applicationId = "io.github.realmrlogan.flapjack"
-        minSdk = 33
+        minSdk = 30
         targetSdk = 37
         versionCode = ciVersion ?: 1
         versionName = if (ciVersion != null) "1.${ciVersion - 1000}" else "1.0"

@@ -1,9 +1,9 @@
 # Flapjack
 
-Tap-to-fly Android game for kids. Built for low-end Android 13 tablets and adapts to phones. It is sideloaded only and launched from a parent launcher app.
+Tap-to-fly Android game for kids. Built for low-end Android 11+ tablets (including Fire tablets) and adapts to phones. It is sideloaded only and launched from a parent launcher app.
 
 - Package: `io.github.realmrlogan.flapjack` (never change it once released, or installed copies stop updating)
-- Kotlin with plain platform Views. No AndroidX. minSdk 33.
+- Kotlin with plain platform Views. No AndroidX. minSdk 30 (Android 11, so Fire tablets on Fire OS 8 work).
 
 ## Build
 
