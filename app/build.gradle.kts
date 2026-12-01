@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins { id("com.android.application") }
 
-// Release key lives outside the repo: CI passes it in env vars, a local build reads ~/.config/flapjack-signing.
+// Release key lives outside the repo: CI passes it in env vars, a local build reads ~/.config/android-signing/flapjack.
 // With neither, assembleRelease yields an unsigned APK rather than a debug-signed one.
 val keyProps = Properties().apply {
     val ciStore = System.getenv("FLAPJACK_KEYSTORE_PATH")
@@ -12,7 +12,7 @@ val keyProps = Properties().apply {
         this["keyAlias"] = System.getenv("FLAPJACK_KEY_ALIAS")
         this["keyPassword"] = System.getenv("FLAPJACK_KEY_PASSWORD")
     } else {
-        val keyFile = File(System.getProperty("user.home"), ".config/flapjack-signing/keystore.properties")
+        val keyFile = File(System.getProperty("user.home"), ".config/android-signing/flapjack/keystore.properties")
         if (keyFile.exists()) keyFile.inputStream().use { load(it) }
     }
 }
