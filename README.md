@@ -42,3 +42,7 @@ packageManager.getLaunchIntentForPackage("io.github.realmrlogan.flapjack")
 ```
 
 The launcher also needs a matching `<queries><package android:name="io.github.realmrlogan.flapjack"/></queries>` entry.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The bundled Fredoka and Nunito fonts are under the SIL Open Font License (`app/src/main/assets/fonts/OFL-*.txt`).
