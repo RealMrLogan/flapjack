@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:label="${appLabel}" android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
-        <!-- Started by the parent launcher app via getLaunchIntentForPackage("io.github.realmrlogan.hopper"). -->
+        <!-- Started by the parent launcher app via getLaunchIntentForPackage("io.github.realmrlogan.flapjack"). -->
         <activity android:name=".menu.MenuActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

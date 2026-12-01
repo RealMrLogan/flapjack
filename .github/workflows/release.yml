@@ -16,13 +16,13 @@ permissions:
 
 env:
   # Installed copies only update to the same key: this is the release key's certificate.
-  SIGNER_SHA256: 10d673d23f60eeaf12512f9c2bdc2c8d4650fc6974102f98055c2193c5895d52
+  SIGNER_SHA256: 9f92f78b381766d3a539378d356736197dc708d7b5a1c44dacfc7b4006728bf7
   VERSION_NAME: 1.${{ github.run_number }}
   TAG: v1.${{ github.run_number }}
 
 jobs:
   release:
-    if: github.repository == 'RealMrLogan/hopper' # forks have no signing key
+    if: github.repository == 'RealMrLogan/flapjack' # forks have no signing key
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -44,25 +44,25 @@ jobs:
 
       - name: Build signed APK
         env:
-          HOPPER_KEYSTORE_B64: ${{ secrets.HOPPER_KEYSTORE_B64 }}
-          HOPPER_KEYSTORE_PASSWORD: ${{ secrets.HOPPER_KEYSTORE_PASSWORD }}
-          HOPPER_KEY_ALIAS: ${{ secrets.HOPPER_KEY_ALIAS }}
-          HOPPER_KEY_PASSWORD: ${{ secrets.HOPPER_KEY_PASSWORD }}
+          FLAPJACK_KEYSTORE_B64: ${{ secrets.FLAPJACK_KEYSTORE_B64 }}
+          FLAPJACK_KEYSTORE_PASSWORD: ${{ secrets.FLAPJACK_KEYSTORE_PASSWORD }}
+          FLAPJACK_KEY_ALIAS: ${{ secrets.FLAPJACK_KEY_ALIAS }}
+          FLAPJACK_KEY_PASSWORD: ${{ secrets.FLAPJACK_KEY_PASSWORD }}
         run: |
-          if [ -z "$HOPPER_KEYSTORE_B64" ]; then echo "::error::HOPPER_KEYSTORE_B64 secret is not set"; exit 1; fi
-          export HOPPER_KEYSTORE_PATH="$RUNNER_TEMP/hopper-release.jks"
-          printf '%s' "$HOPPER_KEYSTORE_B64" | base64 -d > "$HOPPER_KEYSTORE_PATH"
+          if [ -z "$FLAPJACK_KEYSTORE_B64" ]; then echo "::error::FLAPJACK_KEYSTORE_B64 secret is not set"; exit 1; fi
+          export FLAPJACK_KEYSTORE_PATH="$RUNNER_TEMP/flapjack-release.jks"
+          printf '%s' "$FLAPJACK_KEYSTORE_B64" | base64 -d > "$FLAPJACK_KEYSTORE_PATH"
           ./gradlew assembleRelease -PversionCode="$VERSION_CODE"
-          cp app/build/outputs/apk/release/app-release.apk "hopper-$VERSION_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "flapjack-$VERSION_NAME.apk"
 
       - name: Delete keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/hopper-release.jks"
+        run: rm -f "$RUNNER_TEMP/flapjack-release.jks"
 
       - name: Check the signing key
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          certs=$("$apksigner" verify --print-certs "hopper-$VERSION_NAME.apk")
+          certs=$("$apksigner" verify --print-certs "flapjack-$VERSION_NAME.apk")
           echo "$certs"
           # apksigner labels signers "Signer #1" or "V2 Signer" depending on version; every one must be the release key.
           digests=$(echo "$certs" | sed -nE 's/^.*[Ss]igner.* certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' | sort -u)
@@ -79,7 +79,7 @@ jobs:
             echo "$TAG already released; skipping (re-run)."
             exit 0
           fi
-          gh release create "$TAG" "hopper-$VERSION_NAME.apk" --target "$GITHUB_SHA" --title "Hopper $VERSION_NAME" --generate-notes
+          gh release create "$TAG" "flapjack-$VERSION_NAME.apk" --target "$GITHUB_SHA" --title "Flapjack $VERSION_NAME" --generate-notes
 
       - name: Notify Toybox
         env:
