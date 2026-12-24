@@ -50,11 +50,13 @@ object Fonts {
     }
 }
 
+/** Width of the ink outline round text that sits straight on a background, as a fraction of the text size. */
+const val TEXT_OUTLINE = 0.14f
+
 /** Pill button looks from the design. [shadow] is the solid "lip" under the button; 0 = flat. */
 enum class ButtonStyle(val fill: Int, val text: Int, val stroke: Int, val shadow: Int) {
     PRIMARY(Palette.CORAL, Palette.INK, 0, Palette.CORAL_SHADOW),
     SECONDARY(Palette.PANEL, Palette.WHITE, Palette.LINE, Palette.PANEL_SHADOW),
-    GHOST(Color.TRANSPARENT, Palette.MUTED, 0, 0),
     TAB_ON(Palette.CORAL, Palette.INK, 0, 0),
     TAB_OFF(Color.TRANSPARENT, Palette.MUTED, Palette.LINE, 0),
     EQUIPPED(Color.TRANSPARENT, Palette.MINT, Palette.MINT, 0),

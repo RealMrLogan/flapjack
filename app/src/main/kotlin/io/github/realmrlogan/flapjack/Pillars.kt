@@ -7,14 +7,19 @@ import android.graphics.RectF
 import kotlin.math.ceil
 
 /** Decoration on a pillar's body. Collision is always the plain rectangle. */
-enum class PillarPattern { PLAIN, DOTS, BRICKS, WOOD, STEEL, ZIGZAG, STRIPES, ICE, CACTUS, TREE, CORAL, CRYSTAL, RAINBOW, HONEY, GIFT }
+enum class PillarPattern {
+    PLAIN, DOTS, BRICKS, WOOD, STEEL, ZIGZAG, STRIPES, ICE, CACTUS, TREE, CORAL, CRYSTAL, RAINBOW, HONEY, GIFT,
+    CHECKERS, BAMBOO, GIRAFFE, PENCIL, NEON
+}
 
 // Scratch shapes: pillars are drawn every frame and must not allocate.
 private val path = Path()
 private val oval = RectF()
 private val BANDS = intArrayOf(
-    0xFFFF6B6B.toInt(), 0xFFFFA94D.toInt(), 0xFFFFE066.toInt(), 0xFF69DB7C.toInt(), 0xFF4DABF7.toInt(),
+    0xFFFF6B6B.toInt(), 0xFFFFA94D.toInt(), 0xFFFFE066.toInt(), 0xFF69DB7C.toInt(), 0xFF4DABF7.toInt(), 0xFFB197FC.toInt(),
 )
+// Giraffe patches (x, y, radius) in units of the width, for one repeat; every other repeat is mirrored.
+private val PATCHES = floatArrayOf(0.24f, 0.22f, 0.2f, 0.74f, 0.36f, 0.23f, 0.3f, 0.7f, 0.17f, 0.8f, 0.83f, 0.14f)
 private const val BLACK = 0xFF000000.toInt()
 
 /** Pillar hanging from [top] down to [bottom], cap band of height [capH] with rounded corners at the bottom end. */
@@ -43,7 +48,7 @@ private fun rowTop(i: Int, s: Float, t: Float, b: Float, capAtTop: Boolean) = if
 
 /**
  * Pattern over the pillar body rectangle ([l],[t])–([r],[b]); the cap band ([capH] tall) is just above the body if
- * [capAtTop], else just below. Sizes are fractions of the width; everything is clipped to body + cap.
+ * [capAtTop], else just below. Sizes are fractions of the width; everything is clipped to the body (+ cap for the few that decorate it).
  */
 private fun drawPillarPattern(
     c: Canvas, l: Float, t: Float, r: Float, b: Float, capH: Float, capAtTop: Boolean, look: Cosmetic, p: Paint,
@@ -54,7 +59,9 @@ private fun drawPillarPattern(
     val capT = if (capAtTop) t - capH else b
     val capY = capT + capH / 2
     val save = c.save()
-    c.clipRect(l, minOf(t, capT), r, maxOf(b, capT + capH))
+    // Only these decorate the cap; any other pattern stays off it, so its rounded corners stay round.
+    val onCap = look.pillar == PillarPattern.CACTUS || look.pillar == PillarPattern.TREE || look.pillar == PillarPattern.GIFT
+    if (onCap) c.clipRect(l, minOf(t, capT), r, maxOf(b, capT + capH)) else c.clipRect(l, t, r, b)
     p.color = look.extra
     when (look.pillar) {
         PillarPattern.PLAIN -> Unit
@@ -148,18 +155,6 @@ private fun drawPillarPattern(
             p.color = look.accent
             c.drawRect(l + 0.28f * w, t, l + 0.32f * w, b, p)
             c.drawRect(l + 0.68f * w, t, l + 0.72f * w, b, p)
-            // arms stay inside the pillar width and bend toward the cap
-            p.color = mix(look.color, Palette.WHITE, 0.25f)
-            val s = 2.4f * w
-            val rad = 0.09f * w
-            for (i in 0 until rows(h, s)) {
-                val y = rowTop(i, s, t, b, capAtTop) + s / 2
-                val x0 = if (i % 2 == 0) l + 0.5f * w else l + 0.12f * w
-                c.drawRoundRect(x0, y - rad, x0 + 0.38f * w, y + rad, rad, rad, p)
-                val ax = if (i % 2 == 0) l + 0.7f * w else l + 0.12f * w
-                if (capAtTop) c.drawRoundRect(ax, y - 0.5f * w, ax + 2 * rad, y + rad, rad, rad, p)
-                else c.drawRoundRect(ax, y - rad, ax + 2 * rad, y + 0.5f * w, rad, rad, p)
-            }
             p.color = Palette.WHITE
             val sp = 0.8f * w
             for (i in 0 until rows(h, sp)) {
@@ -193,7 +188,7 @@ private fun drawPillarPattern(
                 val y = rowTop(i, s, t, b, capAtTop) + s / 2
                 val left = i % 3
                 c.drawCircle(l + (0.25f + 0.12f * left) * w, y, 0.11f * w, p)
-                c.drawCircle(l + (0.78f - 0.1f * left) * w, y + 0.15f * w, 0.07f * w, p)
+                c.drawCircle(l + 0.82f * w, y + 0.2f * w, 0.07f * w, p)
             }
         }
         PillarPattern.CRYSTAL -> {
@@ -243,11 +238,88 @@ private fun drawPillarPattern(
                 val y = rowTop(i, s, t, b, capAtTop) + s / 2
                 c.drawRect(l, y - 0.1f * w, r, y + 0.1f * w, p)
             }
-            p.color = mix(look.extra, BLACK, 0.18f) // bow on the cap
-            c.drawCircle(l + 0.36f * w, capY, 0.42f * capH, p)
-            c.drawCircle(l + 0.64f * w, capY, 0.42f * capH, p)
-            p.color = look.extra
+            p.color = look.color // bow on the cap, in the paper's colour
+            oval.set(l + 0.2f * w, capY - 0.3f * capH, l + 0.5f * w, capY + 0.3f * capH)
+            c.drawOval(oval, p)
+            oval.set(l + 0.5f * w, capY - 0.3f * capH, l + 0.8f * w, capY + 0.3f * capH)
+            c.drawOval(oval, p)
+            p.color = mix(look.color, BLACK, 0.25f)
             c.drawCircle(l + 0.5f * w, capY, 0.26f * capH, p)
+        }
+        PillarPattern.CHECKERS -> {
+            val s = w / 3
+            for (i in 0 until rows(h, s)) {
+                val y = rowTop(i, s, t, b, capAtTop)
+                if (i % 2 == 1) c.drawRect(l, y, l + s, y + s, p)
+                if (i % 2 == 1) c.drawRect(r - s, y, r, y + s, p) else c.drawRect(l + s, y, r - s, y + s, p)
+            }
+        }
+        PillarPattern.BAMBOO -> {
+            p.color = mix(look.color, Palette.WHITE, 0.3f)
+            c.drawRect(l + 0.16f * w, t, l + 0.28f * w, b, p)
+            val s = 1.1f * w
+            for (i in 0 until rows(h, s)) {
+                val y = rowTop(i, s, t, b, capAtTop) + s / 2
+                p.color = look.accent // joint
+                c.drawRect(l, y - 0.05f * w, r, y + 0.05f * w, p)
+                p.color = look.extra // a pair of leaves sprouting from it
+                val side = if (i % 2 == 0) 1f else -1f
+                val x = l + (0.5f + 0.1f * side) * w
+                c.save()
+                c.rotate(-35f * side, x, y)
+                oval.set(minOf(x, x + 0.42f * side * w), y - 0.09f * w, maxOf(x, x + 0.42f * side * w), y + 0.09f * w)
+                c.drawOval(oval, p)
+                c.rotate(70f * side, x, y)
+                c.drawOval(oval, p)
+                c.restore()
+            }
+        }
+        PillarPattern.GIRAFFE -> {
+            val s = w
+            for (i in 0 until rows(h, s)) {
+                val y = rowTop(i, s, t, b, capAtTop)
+                for (k in PATCHES.indices step 3) {
+                    val fx = if (i % 2 == 0) PATCHES[k] else 1f - PATCHES[k]
+                    val rad = PATCHES[k + 2] * w
+                    drawStar(c, l + fx * w, y + PATCHES[k + 1] * w, rad, 0.88f * rad, 3, p)
+                }
+            }
+        }
+        PillarPattern.PENCIL -> {
+            p.color = mix(look.color, BLACK, 0.14f) // the pencil's side faces
+            c.drawRect(l, t, l + 0.26f * w, b, p)
+            p.color = mix(look.color, Palette.WHITE, 0.35f)
+            c.drawRect(l + 0.68f * w, t, r, b, p)
+            val fh = 0.5f * w // metal band holding the eraser (the cap)
+            val ft = if (capAtTop) t else b - fh
+            p.color = look.extra
+            c.drawRect(l, ft, r, ft + fh, p)
+            p.color = mix(look.extra, BLACK, 0.25f)
+            c.drawRect(l, ft + 0.12f * w, r, ft + 0.18f * w, p)
+            c.drawRect(l, ft + 0.32f * w, r, ft + 0.38f * w, p)
+        }
+        PillarPattern.NEON -> {
+            val s = 0.8f * w
+            path.reset() // chevrons pointing at the gap
+            val tip = if (capAtTop) -0.24f * w else 0.24f * w
+            for (i in 0 until rows(h, s)) {
+                val y = rowTop(i, s, t, b, capAtTop) + s / 2
+                path.moveTo(l + 0.26f * w, y - tip / 2); path.lineTo(l + 0.5f * w, y + tip / 2); path.lineTo(l + 0.74f * w, y - tip / 2)
+            }
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 0.18f * w
+            p.color = alpha(look.extra, 0x50)
+            c.drawPath(path, p)
+            p.strokeWidth = 0.07f * w
+            p.color = look.extra
+            c.drawPath(path, p)
+            p.style = Paint.Style.FILL
+            p.color = alpha(look.accent, 0x50) // glowing edges keep the dark body clear against night skies
+            c.drawRect(l, t, l + 0.14f * w, b, p)
+            c.drawRect(r - 0.14f * w, t, r, b, p)
+            p.color = look.accent
+            c.drawRect(l, t, l + 0.06f * w, b, p)
+            c.drawRect(r - 0.06f * w, t, r, b, p)
         }
     }
     p.style = Paint.Style.FILL

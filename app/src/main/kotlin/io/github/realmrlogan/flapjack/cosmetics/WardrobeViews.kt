@@ -173,7 +173,7 @@ class PartArt {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val r = RectF()
-    private val sky = Path()
+    private val sky = Path() // rounded square the background and eye art is clipped to
     private var dash: DashPathEffect? = null
     private var cx = 0f
     private var cy = 0f
@@ -197,7 +197,14 @@ class PartArt {
             }
             // Parts are drawn by the character's functions, placed so the part's own area is centred.
             // Eye and wing colours can depend on the body, so they use the player's current body.
-            Slot.EYE -> { val hr = 90 * u; drawEye(c, cx - 0.4f * hr, cy + 0.29f * hr, hr, item, body, false, fill) }
+            Slot.EYE -> { // on a patch of the body, so dark eyes and body-coloured lids show
+                val hr = 72 * u
+                val save = c.save()
+                c.clipPath(sky)
+                c.drawColor(body.color)
+                drawEye(c, cx - 0.4f * hr, cy + 0.29f * hr, hr, item, body, false, fill)
+                c.restoreToCount(save)
+            }
             Slot.BEAK -> { val hr = 80 * u; drawBeak(c, cx - 1.05f * hr, cy - 0.27f * hr, hr, item, fill) }
             Slot.WING -> { val hr = 52 * u; drawWing(c, cx + 0.72f * hr, cy - 0.06f * hr, hr, item, body, fill) }
             Slot.HAT -> if (item.hat == Hat.NONE) {

@@ -6,7 +6,10 @@ import android.graphics.Path
 import android.graphics.RectF
 
 /** Eye styles; each [Cosmetic] of slot EYE picks one. */
-enum class EyeStyle { CLASSIC, HAPPY, SLEEPY, LASHES, GOOGLY, STAR, HEART, WOW, CAT, SPARKLE, PATCH, MONOCLE, GOGGLES, SHADES, ROBOT }
+enum class EyeStyle {
+    CLASSIC, HAPPY, SLEEPY, LASHES, GOOGLY, STAR, HEART, WOW, CAT, SPARKLE, PATCH, MONOCLE, GOGGLES, SHADES, ROBOT,
+    GRUMPY, BUTTON, GLASSES, ALIEN, HERO
+}
 
 // Scratch shapes reused by every call (sprites are only drawn on the UI thread), so eyes allocate nothing.
 private val path = Path()
@@ -86,15 +89,12 @@ fun drawEye(c: Canvas, x: Float, y: Float, r: Float, eye: Cosmetic, body: Cosmet
         }
         EyeStyle.HAPPY -> if (dead) deadEye(c, ex, ey, 0.32f * r, eye.color, false, p) else {
             p.color = eye.accent // rosy cheek
-            rect.set(ex - 0.02f * r, ey + 0.2f * r, ex + 0.28f * r, ey + 0.36f * r)
+            rect.set(ex - 0.12f * r, ey + 0.18f * r, ex + 0.18f * r, ey + 0.34f * r)
             c.drawOval(rect, p)
             p.color = eye.color
             stroke(p, 0.15f * r)
-            path.reset()
-            path.moveTo(ex - 0.24f * r, ey + 0.08f * r)
-            path.lineTo(ex, ey - 0.16f * r)
-            path.lineTo(ex + 0.24f * r, ey + 0.08f * r)
-            c.drawPath(path, p)
+            rect.set(ex - 0.24f * r, ey - 0.18f * r, ex + 0.24f * r, ey + 0.3f * r)
+            c.drawArc(rect, 190f, 160f, false, p)
             p.style = Paint.Style.FILL
         }
         EyeStyle.SLEEPY -> if (dead) deadEye(c, ex, ey, 0.32f * r, eye.color, false, p) else {
@@ -107,7 +107,7 @@ fun drawEye(c: Canvas, x: Float, y: Float, r: Float, eye: Cosmetic, body: Cosmet
             c.drawArc(rect, 165f, 210f, false, p)
             p.color = eye.accent
             stroke(p, 0.08f * r)
-            c.drawLine(ex - 0.33f * r, ey + 0.088f * r, ex + 0.33f * r, ey + 0.088f * r, p)
+            c.drawLine(ex - 0.3f * r, ey + 0.088f * r, ex + 0.3f * r, ey + 0.088f * r, p)
             p.style = Paint.Style.FILL
         }
         EyeStyle.LASHES -> {
@@ -119,10 +119,12 @@ fun drawEye(c: Canvas, x: Float, y: Float, r: Float, eye: Cosmetic, body: Cosmet
                 c.drawCircle(ex + 0.08f * r, cy, 0.13f * r, p)
             }
             p.color = eye.accent
-            stroke(p, 0.08f * r) // three lashes fanning up and forward, at -40°, -70°, -100°
-            c.drawLine(ex + 0.18f * r, cy - 0.15f * r, ex + 0.34f * r, cy - 0.28f * r, p)
-            c.drawLine(ex + 0.08f * r, cy - 0.23f * r, ex + 0.15f * r, cy - 0.41f * r, p)
-            c.drawLine(ex - 0.04f * r, cy - 0.24f * r, ex - 0.08f * r, cy - 0.43f * r, p)
+            stroke(p, 0.07f * r) // lid line, and three lashes growing out of it
+            rect.set(ex - 0.28f * r, cy - 0.28f * r, ex + 0.28f * r, cy + 0.28f * r)
+            c.drawArc(rect, 195f, 150f, false, p)
+            c.drawLine(ex + 0.23f * r, cy - 0.16f * r, ex + 0.35f * r, cy - 0.25f * r, p)
+            c.drawLine(ex + 0.12f * r, cy - 0.25f * r, ex + 0.19f * r, cy - 0.39f * r, p)
+            c.drawLine(ex - 0.02f * r, cy - 0.28f * r, ex - 0.04f * r, cy - 0.43f * r, p)
             p.style = Paint.Style.FILL
         }
         EyeStyle.GOOGLY -> {
@@ -147,16 +149,7 @@ fun drawEye(c: Canvas, x: Float, y: Float, r: Float, eye: Cosmetic, body: Cosmet
             p.color = Palette.WHITE
             c.drawCircle(ex, ey, 0.32f * r, p)
             p.color = eye.color
-            val hx = ex + 0.05f * r
-            val hy = ey - 0.01f * r
-            path.reset()
-            path.addCircle(hx - 0.09f * r, hy - 0.05f * r, 0.1f * r, Path.Direction.CW)
-            path.addCircle(hx + 0.09f * r, hy - 0.05f * r, 0.1f * r, Path.Direction.CW)
-            path.moveTo(hx - 0.185f * r, hy - 0.01f * r)
-            path.lineTo(hx + 0.185f * r, hy - 0.01f * r)
-            path.lineTo(hx, hy + 0.2f * r)
-            path.close()
-            c.drawPath(path, p)
+            drawHeart(c, ex + 0.03f * r, ey + 0.02f * r, 0.21f * r, p)
         }
         EyeStyle.WOW -> if (dead) deadEye(c, ex, ey, 0.4f * r, eye.color, true, p) else {
             p.color = Palette.WHITE
@@ -259,6 +252,84 @@ fun drawEye(c: Canvas, x: Float, y: Float, r: Float, eye: Cosmetic, body: Cosmet
                 c.drawRoundRect(rect, 0.08f * r, 0.08f * r, p)
                 p.color = Palette.WHITE
                 c.drawCircle(ex + 0.2f * r, ey, 0.04f * r, p)
+            }
+        }
+        EyeStyle.GRUMPY -> if (dead) deadEye(c, ex, ey, 0.32f * r, eye.color, false, p) else {
+            p.color = Palette.WHITE
+            c.drawCircle(ex, ey, 0.32f * r, p)
+            p.color = eye.color
+            c.drawCircle(ex + 0.1f * r, ey + 0.09f * r, 0.14f * r, p)
+            p.color = body.color // lid sloping down towards the beak
+            rect.set(ex - 0.34f * r, ey - 0.34f * r, ex + 0.34f * r, ey + 0.34f * r)
+            c.drawArc(rect, 212f, 150f, false, p)
+            p.color = eye.accent
+            stroke(p, 0.12f * r)
+            c.drawLine(ex - 0.32f * r, ey - 0.24f * r, ex + 0.36f * r, ey, p)
+            p.style = Paint.Style.FILL
+        }
+        EyeStyle.BUTTON -> {
+            p.color = eye.accent
+            c.drawCircle(ex, ey, 0.36f * r, p)
+            p.color = eye.color
+            c.drawCircle(ex, ey, 0.27f * r, p)
+            if (dead) cross(c, ex, ey, 0.13f * r, 0.09f * r, eye.extra, p) else {
+                p.color = eye.extra
+                val d = 0.09f * r
+                c.drawCircle(ex - d, ey - d, 0.05f * r, p)
+                c.drawCircle(ex + d, ey - d, 0.05f * r, p)
+                c.drawCircle(ex - d, ey + d, 0.05f * r, p)
+                c.drawCircle(ex + d, ey + d, 0.05f * r, p)
+            }
+        }
+        EyeStyle.GLASSES -> {
+            if (dead) deadEye(c, ex, ey, 0.29f * r, eye.accent, false, p) else {
+                p.color = Palette.WHITE
+                c.drawCircle(ex, ey, 0.29f * r, p)
+                p.color = eye.accent
+                c.drawCircle(ex + 0.07f * r, ey, 0.13f * r, p)
+            }
+            p.color = eye.color
+            stroke(p, 0.1f * r)
+            c.drawLine(x - 0.02f * r, ey - 0.1f * r, ex - 0.33f * r, ey - 0.08f * r, p) // arm back to the ear
+            rect.set(ex - 0.33f * r, ey - 0.31f * r, ex + 0.35f * r, ey + 0.31f * r)
+            c.drawRoundRect(rect, 0.13f * r, 0.13f * r, p)
+            p.style = Paint.Style.FILL
+        }
+        EyeStyle.ALIEN -> { // big slanted almond with a glowing rim
+            val save = c.save()
+            c.rotate(24f, ex, ey)
+            p.color = eye.accent
+            rect.set(ex - 0.42f * r, ey - 0.3f * r, ex + 0.42f * r, ey + 0.3f * r)
+            c.drawOval(rect, p)
+            p.color = eye.color
+            rect.inset(0.07f * r, 0.07f * r)
+            c.drawOval(rect, p)
+            c.restoreToCount(save)
+            if (dead) cross(c, ex, ey, 0.12f * r, 0.09f * r, eye.extra, p) else {
+                p.color = eye.extra
+                c.drawCircle(ex - 0.13f * r, ey - 0.13f * r, 0.08f * r, p)
+                c.drawCircle(ex + 0.14f * r, ey + 0.08f * r, 0.04f * r, p)
+            }
+        }
+        EyeStyle.HERO -> { // half mask with a swept-back point
+            path.reset()
+            path.moveTo(ex - 0.42f * r, ey - 0.36f * r)
+            path.quadTo(ex + 0.02f * r, ey - 0.3f * r, ex + 0.36f * r, ey - 0.3f * r)
+            path.quadTo(ex + 0.46f * r, ey, ex + 0.34f * r, ey + 0.26f * r)
+            path.quadTo(ex - 0.02f * r, ey + 0.42f * r, ex - 0.32f * r, ey + 0.12f * r)
+            path.close()
+            p.color = eye.color
+            c.drawPath(path, p)
+            p.color = eye.accent
+            stroke(p, 0.06f * r)
+            c.drawPath(path, p)
+            p.style = Paint.Style.FILL
+            if (dead) deadEye(c, ex + 0.03f * r, ey, 0.2f * r, eye.extra, false, p) else {
+                p.color = Palette.WHITE
+                rect.set(ex - 0.2f * r, ey - 0.16f * r, ex + 0.27f * r, ey + 0.18f * r)
+                c.drawOval(rect, p)
+                p.color = eye.extra
+                c.drawCircle(ex + 0.1f * r, ey + 0.01f * r, 0.11f * r, p)
             }
         }
     }

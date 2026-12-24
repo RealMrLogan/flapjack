@@ -28,12 +28,11 @@ class ShopTest {
         assertEquals(Hat.NONE, Shop(MemoryStore()).equipped(Slot.HAT).hat)
     }
 
-    @Test fun everySlotHasFifteenItemsSortedByPrice() {
-        for (s in Slot.entries) {
-            val prices = Catalog.all.filter { it.slot == s }.map { it.price }
-            assertEquals(s.title, 15, prices.size)
-            assertEquals(s.title, prices.sorted(), prices)
-        }
+    @Test fun everySlotHasTwentyItemsAtTheSameRisingPrices() {
+        val ladder = Catalog.all.filter { it.slot == Slot.BODY }.map { it.price }
+        assertEquals(20, ladder.size)
+        assertEquals(ladder.distinct().sorted(), ladder)
+        for (s in Slot.entries) assertEquals(s.title, ladder, Catalog.all.filter { it.slot == s }.map { it.price })
     }
 
     @Test fun newPlayerWearsTheDefaults() {
@@ -42,7 +41,7 @@ class ShopTest {
     }
 
     @Test fun buyingSpendsEquipsAndSaves() {
-        val store = MemoryStore(Profile(coins = 12))
+        val store = MemoryStore(Profile(coins = mint.price + 2))
         val shop = Shop(store)
         assertTrue(shop.buy(mint))
         assertEquals(2, shop.coins)
@@ -57,9 +56,9 @@ class ShopTest {
     }
 
     @Test fun cannotBuyTwice() {
-        val shop = Shop(MemoryStore(Profile(coins = 100, owned = setOf(mint.id))))
+        val shop = Shop(MemoryStore(Profile(coins = 1000, owned = setOf(mint.id))))
         assertFalse(shop.buy(mint))
-        assertEquals(100, shop.coins)
+        assertEquals(1000, shop.coins)
     }
 
     @Test fun cannotEquipWhatYouDoNotOwn() {

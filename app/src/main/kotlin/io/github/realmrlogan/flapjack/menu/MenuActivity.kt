@@ -7,7 +7,6 @@ import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import io.github.realmrlogan.flapjack.ButtonStyle
 import io.github.realmrlogan.flapjack.Fonts
 import io.github.realmrlogan.flapjack.FlapjackActivity
@@ -57,8 +56,8 @@ class MenuActivity : FlapjackActivity() {
     private lateinit var backdrop: MenuBackdrop
     private lateinit var flapjack: SpriteView
     private lateinit var coins: CoinBalance
-    private lateinit var title: TextView
-    private lateinit var tagline: TextView
+    private lateinit var title: OutlinedText
+    private lateinit var tagline: OutlinedText
     private lateinit var buttons: LinearLayout
     private lateinit var column: LinearLayout
     private var outfit: Outfit? = null
@@ -77,11 +76,11 @@ class MenuActivity : FlapjackActivity() {
             val u = height / 176f // px per design dp: the view is 176 dp tall at design size
             outfit?.let { drawFlapjack(c, width / 2f, height - 60 * u, 52 * u, -12f, it, false, p) }
         }
-        title = TextView(this).apply {
-            text = "Flapjack"; typeface = Fonts.displayBold; textSize = 128f; setTextColor(Palette.WHITE)
+        title = OutlinedText(this).apply {
+            text = "Flapjack"; typeface = Fonts.displayBold; size(128f); setTextColor(Palette.WHITE)
             letterSpacing = -0.016f; includeFontPadding = false
         }
-        tagline = TextView(this).apply { text = "Tap. Fly. Collect."; typeface = Fonts.body; textSize = 22f; setTextColor(Palette.MUTED) }
+        tagline = OutlinedText(this).apply { text = "Tap. Fly. Collect."; typeface = Fonts.bodyHeavy; size(22f); setTextColor(Palette.WHITE) }
         // Head size at design scale, measured once before any scaling.
         val d = resources.displayMetrics.density
         val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -102,7 +101,7 @@ class MenuActivity : FlapjackActivity() {
             addView(button("Play", ButtonStyle.PRIMARY, 34f) { open(GameActivity::class.java) }
                 .apply { leadingIcon(Icon.PLAY, 32) })
             addView(button("Cosmetics", ButtonStyle.SECONDARY, 26f) { open(CosmeticsActivity::class.java) })
-            addView(button("Exit", ButtonStyle.GHOST, 22f) { finishAndRemoveTask() }) // back to the parent launcher
+            addView(button("Exit", ButtonStyle.SECONDARY, 22f) { finishAndRemoveTask() }) // back to the parent launcher
         }
         column = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -142,8 +141,8 @@ class MenuActivity : FlapjackActivity() {
         }
         column.orientation = if (f.twoColumns) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         (flapjack.layoutParams as LinearLayout.LayoutParams).apply { width = px(136 * k); height = px(176 * k); bottomMargin = px(4 * k) }
-        title.textSize = 128 * k
-        tagline.textSize = 22 * k
+        title.size(128 * k)
+        tagline.size(maxOf(22 * k, 16f)) // never too small to read
         (tagline.layoutParams as LinearLayout.LayoutParams).apply {
             topMargin = px(12 * k)
             bottomMargin = if (f.twoColumns) 0 else px(GAP * k)
@@ -174,7 +173,7 @@ class MenuActivity : FlapjackActivity() {
         leaving = false
         // Re-read: a run or a purchase may have changed the profile.
         val shop = Shop(PrefsProfileStore(this))
-        coins.show(shop.coins)
+        coins.show(shop.coins, shop.equipped(Slot.COIN))
         val bg = shop.equipped(Slot.BACKGROUND)
         val obs = shop.equipped(Slot.OBSTACLE)
         backdrop.setLooks(bg, obs)
