@@ -29,5 +29,5 @@ class Outfit(val body: Cosmetic, val eye: Cosmetic, val wing: Cosmetic, val beak
     constructor(look: (Slot) -> Cosmetic) : this(look(Slot.BODY), look(Slot.EYE), look(Slot.WING), look(Slot.BEAK), look(Slot.HAT))
 }
 
-/** Gold coin for icons and price badges, which always show gold whatever coin skin is worn. */
+/** Gold coin for prices (tile badges, the Buy button), which stay gold whatever coin is worn. The coin total shows the worn coin. */
 val GOLD_COIN = Cosmetic("icon_gold", Slot.COIN, "Gold", 0, Palette.SUN, Palette.SUN_DEEP)

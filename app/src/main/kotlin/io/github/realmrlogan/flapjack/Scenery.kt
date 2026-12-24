@@ -6,7 +6,10 @@ import android.graphics.Path
 import android.graphics.RectF
 
 /** What decorates a background's sky. Purely visual. */
-enum class Scenery { MOON, SUN, SUNSET, SNOW, BUBBLES, RAINBOW, LEAVES, BALLOONS, CANDY, CITY, FIREFLIES, AURORA, KITES, SPACE }
+enum class Scenery {
+    MOON, SUN, SUNSET, SNOW, BUBBLES, RAINBOW, LEAVES, BALLOONS, CANDY, CITY, FIREFLIES, AURORA, KITES, SPACE,
+    RAIN, MEADOW, VOLCANO, CASTLE, FIREWORKS
+}
 
 // Scratch shapes: drawSkyDecor runs every frame and must not allocate.
 private val path = Path()
@@ -14,8 +17,8 @@ private val oval = RectF()
 
 // Data rows: x as a fraction of the sky width, then y and sizes in design px (sky = 704 px tall).
 private val STARS = floatArrayOf(
-    220 / 1280f, 120f, 2f, 600 / 1280f, 210f, 1.5f, 1180 / 1280f, 300f, 2f,
-    860 / 1280f, 90f, 1.5f, 142 / 1280f, 92f, 2f, 361 / 1280f, 181f, 1.5f,
+    220 / 1280f, 120f, 3.5f, 600 / 1280f, 210f, 3f, 1180 / 1280f, 300f, 3.5f,
+    860 / 1280f, 90f, 3f, 142 / 1280f, 92f, 3.5f, 361 / 1280f, 181f, 3f,
 )
 private val MORE_STARS = floatArrayOf(
     0.05f, 260f, 3f, 0.30f, 330f, 4f, 0.46f, 60f, 3f, 0.52f, 360f, 2.5f, 0.62f, 150f, 4f, 0.80f, 420f, 3f,
@@ -62,13 +65,35 @@ private val FIREFLIES = floatArrayOf(
 )
 // Kites: x, y, size, colour index.
 private val KITES = floatArrayOf(0.22f, 150f, 60f, 0f, 0.55f, 250f, 48f, 4f, 0.82f, 120f, 56f, 3f)
+private val RAINDROPS = floatArrayOf(
+    0.05f, 260f, 0.11f, 400f, 0.17f, 310f, 0.23f, 220f, 0.29f, 440f, 0.35f, 340f, 0.41f, 250f, 0.47f, 410f, 0.53f, 300f,
+    0.59f, 450f, 0.65f, 260f, 0.71f, 370f, 0.77f, 290f, 0.83f, 430f, 0.89f, 330f, 0.95f, 240f,
+)
+// Tall flowers: x, y of the head, petal ring radius, colour index.
+private val FLOWERS = floatArrayOf(
+    0.07f, 400f, 34f, 0f, 0.21f, 300f, 42f, 2f, 0.35f, 430f, 32f, 5f, 0.52f, 340f, 40f, 0f, 0.67f, 420f, 34f, 1f, 0.80f, 290f, 42f, 5f, 0.94f, 390f, 36f, 2f,
+)
+private val EMBERS = floatArrayOf(
+    0.44f, 150f, 8f, 0.50f, 70f, 6f, 0.55f, 180f, 7f, 0.68f, 90f, 8f, 0.74f, 190f, 6f, 0.80f, 130f, 7f, 0.38f, 250f, 6f, 0.86f, 260f, 6f, 0.62f, 40f, 6f,
+)
+// Castle towers, back to front: centre x and half width in design px from the castle's middle, top y, then 1 for a pointed roof.
+private val TOWERS = floatArrayOf(
+    0f, 62f, 220f, 1f, -120f, 46f, 320f, 1f, 120f, 46f, 320f, 1f, -230f, 40f, 370f, 1f, 230f, 40f, 370f, 1f, 0f, 270f, 466f, 0f,
+)
+// Fireworks: x, y, size, colour index.
+private val BURSTS = floatArrayOf(0.12f, 190f, 90f, 0f, 0.34f, 330f, 70f, 4f, 0.50f, 140f, 110f, 2f, 0.72f, 300f, 80f, 3f, 0.88f, 130f, 95f, 5f)
+// Directions of a firework's ten rays, and of a flower's six petals.
+private val RAY_X = FloatArray(10) { i -> kotlin.math.cos(i * Math.PI / 5).toFloat() }
+private val RAY_Y = FloatArray(10) { i -> kotlin.math.sin(i * Math.PI / 5).toFloat() }
+private val PETAL_X = FloatArray(6) { i -> kotlin.math.cos(i * Math.PI / 3).toFloat() }
+private val PETAL_Y = FloatArray(6) { i -> kotlin.math.sin(i * Math.PI / 3).toFloat() }
 
 /** Fluffy cloud centred at ([x],[y]), [s] px per design px. */
 private fun cloud(c: Canvas, x: Float, y: Float, s: Float, p: Paint) {
-    c.drawCircle(x - 40 * s, y, 32 * s, p)
+    c.drawCircle(x - 42 * s, y, 30 * s, p)
     c.drawCircle(x, y - 16 * s, 44 * s, p)
     c.drawCircle(x + 42 * s, y, 30 * s, p)
-    c.drawRoundRect(x - 70 * s, y - 6 * s, x + 70 * s, y + 30 * s, 18 * s, 18 * s, p)
+    c.drawRect(x - 42 * s, y, x + 42 * s, y + 30 * s, p) // level with the side puffs: one flat bottom edge
 }
 
 private fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
@@ -112,7 +137,7 @@ fun drawSkyDecor(c: Canvas, l: Float, t: Float, r: Float, b: Float, look: Cosmet
             val x = l + 0.5f * w
             val y = t + 610 * m
             p.color = Palette.MUTED
-            for (i in 0 until 9 step 3) c.drawCircle(l + STARS[i] * w, t + STARS[i + 1] * m, 2.5f * STARS[i + 2] * m, p)
+            for (i in 0 until 9 step 3) c.drawCircle(l + STARS[i] * w, t + STARS[i + 1] * m, 1.4f * STARS[i + 2] * m, p)
             p.color = mix(sky, look.extra, 0.2f)
             c.drawCircle(x, y, 350 * m, p)
             p.color = mix(sky, look.extra, 0.45f)
@@ -170,8 +195,8 @@ fun drawSkyDecor(c: Canvas, l: Float, t: Float, r: Float, b: Float, look: Cosmet
             }
             p.style = Paint.Style.FILL
             p.color = look.extra
-            cloud(c, x - 265 * m, y - 10 * m, 1.1f * m, p)
-            cloud(c, x + 265 * m, y - 10 * m, 1.1f * m, p)
+            cloud(c, x - 265 * m, y - 10 * m, 1.5f * m, p)
+            cloud(c, x + 265 * m, y - 10 * m, 1.5f * m, p)
         }
         Scenery.LEAVES -> {
             for (i in LEAVES.indices step 3) {
@@ -180,8 +205,10 @@ fun drawSkyDecor(c: Canvas, l: Float, t: Float, r: Float, b: Float, look: Cosmet
                 p.color = when ((i / 3) % 4) { 0 -> look.extra; 1 -> Palette.SUN_DEEP; 2 -> 0xFFC0392B.toInt(); else -> 0xFFF08A24.toInt() }
                 c.save()
                 c.rotate(LEAVES[i + 2], x, y)
-                oval.set(x - 28 * m, y - 13 * m, x + 28 * m, y + 13 * m)
-                c.drawOval(oval, p)
+                path.reset() // pointed leaf on a short stem
+                path.moveTo(x - 28 * m, y); path.quadTo(x, y - 30 * m, x + 28 * m, y); path.quadTo(x, y + 30 * m, x - 28 * m, y); path.close()
+                c.drawPath(path, p)
+                c.drawRect(x - 40 * m, y - 2 * m, x - 24 * m, y + 2 * m, p)
                 c.restore()
             }
         }
@@ -235,8 +262,10 @@ fun drawSkyDecor(c: Canvas, l: Float, t: Float, r: Float, b: Float, look: Cosmet
             stars(c, STARS, l, t, w, m, p)
             p.color = Palette.MOON
             c.drawCircle(l + 0.86f * w, t + 120 * m, 46 * m, p)
-            p.color = look.extra
-            for (i in BUILDINGS.indices step 3) c.drawRect(l + BUILDINGS[i] * w, t + BUILDINGS[i + 2] * m, l + BUILDINGS[i + 1] * w, b, p)
+            for (back in 1 downTo 0) { // every other building stands behind, a shade lighter
+                p.color = if (back == 1) mix(look.extra, sky, 0.35f) else look.extra
+                for (i in 3 * (1 - back) until BUILDINGS.size step 6) c.drawRect(l + BUILDINGS[i] * w, t + BUILDINGS[i + 2] * m, l + BUILDINGS[i + 1] * w, b, p)
+            }
             p.color = Palette.SUN
             for (i in WINDOWS.indices step 2) {
                 val x = l + WINDOWS[i] * w
@@ -289,7 +318,7 @@ fun drawSkyDecor(c: Canvas, l: Float, t: Float, r: Float, b: Float, look: Cosmet
                 p.color = mix(sky, 0xFF000000.toInt(), 0.3f)
                 c.drawLine(x, y + 1.3f * s, x - 0.1f * w, b, p)
                 p.strokeWidth = 6 * m
-                p.color = mix(col, Palette.WHITE, 0.4f)
+                p.color = col
                 path.reset()
                 path.moveTo(x, y + 1.3f * s)
                 for (k in 1..4) path.lineTo(x + (if (k % 2 == 1) 16 else -16) * m, y + 1.3f * s + 28 * k * m)
@@ -343,6 +372,108 @@ fun drawSkyDecor(c: Canvas, l: Float, t: Float, r: Float, b: Float, look: Cosmet
             p.color = look.extra
             c.drawCircle(px, py, 80 * m, p)
             c.restore()
+        }
+        Scenery.RAIN -> {
+            p.color = mix(sky, Palette.WHITE, 0.45f)
+            for (i in RAINDROPS.indices step 2) { // round drops with a pointed top
+                val x = l + RAINDROPS[i] * w
+                val y = t + RAINDROPS[i + 1] * m
+                c.drawCircle(x, y, 9 * m, p)
+                path.reset()
+                path.moveTo(x - 8.4f * m, y - 3 * m); path.lineTo(x, y - 26 * m); path.lineTo(x + 8.4f * m, y - 3 * m); path.close()
+                c.drawPath(path, p)
+            }
+            p.color = mix(sky, look.extra, 0.6f)
+            cloud(c, l + 0.32f * w, t + 80 * m, 1.3f * m, p)
+            cloud(c, l + 0.86f * w, t + 90 * m, 1.3f * m, p)
+            p.color = look.extra
+            cloud(c, l + 0.12f * w, t + 120 * m, 1.4f * m, p)
+            cloud(c, l + 0.60f * w, t + 130 * m, 1.6f * m, p)
+        }
+        Scenery.MEADOW -> {
+            p.color = look.extra
+            cloud(c, l + 0.40f * w, t + 130 * m, m, p)
+            cloud(c, l + 0.66f * w, t + 190 * m, 0.8f * m, p)
+            for (i in FLOWERS.indices step 4) {
+                val x = l + FLOWERS[i] * w
+                val y = t + FLOWERS[i + 1] * m
+                val s = FLOWERS[i + 2] * m
+                p.color = look.accent
+                c.drawRect(x - 6 * m, y, x + 6 * m, b, p)
+                p.color = BRIGHT[FLOWERS[i + 3].toInt()]
+                for (k in 0 until 6) c.drawCircle(x + PETAL_X[k] * s, y + PETAL_Y[k] * s, 0.6f * s, p)
+                p.color = Palette.MOON
+                c.drawCircle(x, y, 0.6f * s, p)
+            }
+        }
+        Scenery.VOLCANO -> {
+            val x = l + 0.6f * w
+            p.color = mix(sky, Palette.WHITE, 0.16f) // smoke
+            cloud(c, x - 50 * m, t + 150 * m, 1.3f * m, p)
+            cloud(c, x + 70 * m, t + 80 * m, 1.5f * m, p)
+            p.color = look.extra
+            stars(c, EMBERS, l, t, w, m, p)
+            p.color = mix(sky, 0xFF000000.toInt(), 0.4f)
+            path.reset()
+            path.moveTo(x - 90 * m, t + 270 * m); path.lineTo(x + 90 * m, t + 270 * m)
+            path.quadTo(x + 170 * m, t + 520 * m, x + 430 * m, b); path.lineTo(x - 430 * m, b)
+            path.quadTo(x - 170 * m, t + 520 * m, x - 90 * m, t + 270 * m)
+            path.close()
+            c.drawPath(path, p)
+            p.color = look.extra // lava brimming over, with three runs down the side
+            oval.set(x - 92 * m, t + 248 * m, x + 92 * m, t + 292 * m)
+            c.drawOval(oval, p)
+            c.drawRoundRect(x - 74 * m, t + 270 * m, x - 38 * m, t + 400 * m, 18 * m, 18 * m, p)
+            c.drawRoundRect(x - 20 * m, t + 270 * m, x + 20 * m, t + 480 * m, 20 * m, 20 * m, p)
+            c.drawRoundRect(x + 40 * m, t + 270 * m, x + 74 * m, t + 370 * m, 17 * m, 17 * m, p)
+            p.color = Palette.SUN
+            oval.set(x - 66 * m, t + 256 * m, x + 66 * m, t + 280 * m)
+            c.drawOval(oval, p)
+        }
+        Scenery.CASTLE -> {
+            val x = l + 0.5f * w
+            p.color = mix(sky, Palette.WHITE, 0.55f)
+            cloud(c, l + 0.14f * w, t + 170 * m, 1.1f * m, p)
+            cloud(c, l + 0.85f * w, t + 220 * m, 1.2f * m, p)
+            for (i in TOWERS.indices step 4) {
+                val cx = x + TOWERS[i] * m
+                val hw = TOWERS[i + 1] * m
+                val top = t + TOWERS[i + 2] * m
+                p.color = if (i % 8 == 0) look.extra else mix(look.extra, sky, 0.3f)
+                c.drawRect(cx - hw, top, cx + hw, b, p)
+                if (TOWERS[i + 3] == 0f) { // battlements along the front wall
+                    for (k in 0 until 5) c.drawRect(cx - hw + k * 0.45f * hw, top - 26 * m, cx - hw + (k * 0.45f + 0.2f) * hw, top, p)
+                    continue
+                }
+                p.color = Palette.CORAL
+                path.reset()
+                path.moveTo(cx - 1.25f * hw, top); path.lineTo(cx, top - 2f * hw); path.lineTo(cx + 1.25f * hw, top); path.close()
+                c.drawPath(path, p)
+                p.color = Palette.SUN // flag and window
+                c.drawRect(cx - 2 * m, top - 2f * hw - 34 * m, cx + 2 * m, top - 2f * hw + 4 * m, p)
+                path.reset()
+                path.moveTo(cx, top - 2f * hw - 34 * m); path.lineTo(cx + 34 * m, top - 2f * hw - 23 * m); path.lineTo(cx, top - 2f * hw - 12 * m); path.close()
+                c.drawPath(path, p)
+                c.drawRoundRect(cx - 11 * m, top + 24 * m, cx + 11 * m, top + 62 * m, 11 * m, 11 * m, p)
+            }
+        }
+        Scenery.FIREWORKS -> {
+            p.color = Palette.MUTED
+            stars(c, STARS, l, t, w, m, p)
+            for (i in BURSTS.indices step 4) {
+                val x = l + BURSTS[i] * w
+                val y = t + BURSTS[i + 1] * m
+                val s = BURSTS[i + 2] * m
+                p.color = BRIGHT[BURSTS[i + 3].toInt()]
+                p.strokeWidth = 0.08f * s
+                for (k in 0 until 10) {
+                    val out = if (k % 2 == 0) 0.8f * s else 0.6f * s
+                    c.drawLine(x + RAY_X[k] * 0.3f * s, y + RAY_Y[k] * 0.3f * s, x + RAY_X[k] * out, y + RAY_Y[k] * out, p)
+                    c.drawCircle(x + RAY_X[k] * (out + 0.18f * s), y + RAY_Y[k] * (out + 0.18f * s), 0.07f * s, p)
+                }
+                p.color = look.extra
+                c.drawCircle(x, y, 0.1f * s, p)
+            }
         }
     }
     p.style = Paint.Style.FILL

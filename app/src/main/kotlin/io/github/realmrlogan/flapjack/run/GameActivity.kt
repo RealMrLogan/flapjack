@@ -25,7 +25,7 @@ class GameActivity : FlapjackActivity() {
         val shop = Shop(PrefsProfileStore(this))
         // Hidden mid-run so a stray tap can't quit the game.
         val menu = Button(this).apply { text = "Menu"; pill(ButtonStyle.SECONDARY); leadingIcon(Icon.MENU); setOnClickListener { finish() } }
-        game = GameView(this, shop.skin(),
+        game = GameView(this, shop.skin(), HighScore(this),
             onCoinsEarned = { shop.addCoins(it) },
             onIdleChanged = { idle -> menu.visibility = if (idle) View.VISIBLE else View.INVISIBLE })
         setContentView(FrameLayout(this).apply {

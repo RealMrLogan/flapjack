@@ -9,7 +9,9 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Coin shapes. Collection always uses the round hit circle, whatever the shape. */
-enum class CoinShape { ROUND, STAR, HEART, GEM, HEXAGON, FLOWER, DONUT, MOON, GIFT, COOKIE, BUTTON, SUN }
+enum class CoinShape {
+    ROUND, STAR, HEART, GEM, HEXAGON, FLOWER, DONUT, MOON, GIFT, COOKIE, BUTTON, SUN, PAW, CLOVER, CANDY, PLANET, RAINBOW
+}
 
 // Scratch geometry reused every frame so drawing allocates nothing.
 private val path = Path()
@@ -20,6 +22,10 @@ private val GEM = floatArrayOf(-0.55f, -0.75f, 0.55f, -0.75f, 0.95f, -0.2f, 0f, 
 private val GEM_TABLE = floatArrayOf(-0.3f, -0.48f, 0.3f, -0.48f, 0.5f, -0.17f, -0.5f, -0.17f)
 // Chips (x, y, radius) in units of r.
 private val CHIPS = floatArrayOf(-0.35f, -0.3f, 0.14f, 0.3f, -0.38f, 0.12f, 0.38f, 0.25f, 0.15f, -0.25f, 0.38f, 0.13f, 0.02f, -0.02f, 0.11f)
+// Rainbow rings, outside in: fixed so it is always a real rainbow.
+private val RINGS = intArrayOf(
+    0xFFFF6B6B.toInt(), 0xFFFFA94D.toInt(), 0xFFFFE066.toInt(), 0xFF69DB7C.toInt(), 0xFF4DABF7.toInt(), 0xFFB197FC.toInt(),
+)
 
 /** A coin of radius [r] at ([x],[y]) in [look]'s colours and shape. */
 fun drawCoin(c: Canvas, x: Float, y: Float, r: Float, look: Cosmetic, p: Paint) {
@@ -147,6 +153,82 @@ fun drawCoin(c: Canvas, x: Float, y: Float, r: Float, look: Cosmetic, p: Paint) 
             c.drawCircle(x, y, 0.62f * r, p)
             shine(c, x, y, 0.85f * r, fill, p)
         }
+        CoinShape.PAW -> {
+            p.color = rim
+            c.drawCircle(x, y, r, p)
+            p.color = fill
+            c.drawCircle(x, y, 0.84f * r, p)
+            p.color = detail
+            oval.set(x - 0.36f * r, y - 0.02f * r, x + 0.36f * r, y + 0.54f * r)
+            c.drawOval(oval, p)
+            c.drawCircle(x - 0.5f * r, y - 0.08f * r, 0.14f * r, p)
+            c.drawCircle(x - 0.19f * r, y - 0.36f * r, 0.16f * r, p)
+            c.drawCircle(x + 0.19f * r, y - 0.36f * r, 0.16f * r, p)
+            c.drawCircle(x + 0.5f * r, y - 0.08f * r, 0.14f * r, p)
+        }
+        CoinShape.CLOVER -> { // four hearts meeting in the middle, on a stem
+            p.color = rim
+            c.drawRoundRect(x - 0.08f * r, y, x + 0.08f * r, y + r, 0.08f * r, 0.08f * r, p)
+            val save = c.save()
+            c.rotate(45f, x, y)
+            for (pass in 0 until 2) {
+                p.color = if (pass == 0) rim else fill
+                for (i in 0 until 4) {
+                    drawHeart(c, x, y - 0.52f * r, (if (pass == 0) 0.48f else 0.34f) * r, p)
+                    c.rotate(90f, x, y)
+                }
+            }
+            c.restoreToCount(save)
+        }
+        CoinShape.CANDY -> { // wrapped sweet, tilted
+            val save = c.save()
+            c.rotate(-25f, x, y)
+            p.color = rim // twisted ends
+            for (i in 0 until 2) {
+                val s = if (i == 0) -r else r
+                path.reset()
+                path.moveTo(x + 0.4f * s, y); path.lineTo(x + s, y - 0.46f * r); path.lineTo(x + 0.84f * s, y); path.lineTo(x + s, y + 0.46f * r)
+                path.close()
+                c.drawPath(path, p)
+            }
+            c.drawCircle(x, y, 0.64f * r, p)
+            p.color = fill
+            c.drawCircle(x, y, 0.52f * r, p)
+            p.color = detail
+            c.drawRoundRect(x - 0.3f * r, y - 0.4f * r, x - 0.14f * r, y + 0.4f * r, 0.08f * r, 0.08f * r, p)
+            c.drawRoundRect(x + 0.14f * r, y - 0.4f * r, x + 0.3f * r, y + 0.4f * r, 0.08f * r, 0.08f * r, p)
+            c.restoreToCount(save)
+        }
+        CoinShape.PLANET -> { // ring over the planet, then the planet's top half over the back of the ring
+            p.color = detail
+            c.drawCircle(x, y, 0.66f * r, p)
+            p.color = fill
+            c.drawCircle(x, y, 0.55f * r, p)
+            val save = c.save()
+            c.rotate(-20f, x, y)
+            p.color = rim
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 0.17f * r
+            oval.set(x - 0.92f * r, y - 0.24f * r, x + 0.92f * r, y + 0.24f * r)
+            c.drawOval(oval, p)
+            p.style = Paint.Style.FILL
+            c.clipRect(x - r, y - r, x + r, y)
+            p.color = detail
+            c.drawCircle(x, y, 0.66f * r, p)
+            p.color = fill
+            c.drawCircle(x, y, 0.55f * r, p)
+            p.color = mix(fill, Palette.WHITE, 0.6f)
+            c.drawCircle(x - 0.2f * r, y - 0.28f * r, 0.12f * r, p)
+            c.restoreToCount(save)
+        }
+        CoinShape.RAINBOW -> {
+            for (i in RINGS.indices) {
+                p.color = RINGS[i]
+                c.drawCircle(x, y, (1f - 0.14f * i) * r, p)
+            }
+            p.color = fill
+            c.drawCircle(x, y, 0.16f * r, p)
+        }
     }
     p.style = Paint.Style.FILL
     p.strokeWidth = width
@@ -176,9 +258,11 @@ internal fun drawHeart(c: Canvas, x: Float, y: Float, s: Float, p: Paint) {
     c.drawCircle(x - 0.48f * s, y - 0.3f * s, 0.52f * s, p)
     c.drawCircle(x + 0.48f * s, y - 0.3f * s, 0.52f * s, p)
     path.reset()
-    path.moveTo(x - 0.97f * s, y - 0.1f * s)
-    path.lineTo(x + 0.97f * s, y - 0.1f * s)
+    path.moveTo(x - 0.48f * s, y - 0.3f * s)
+    path.lineTo(x + 0.48f * s, y - 0.3f * s)
+    path.lineTo(x + 0.855f * s, y + 0.06f * s) // where the sides leave the circles, so the outline has no kink
     path.lineTo(x, y + 0.95f * s)
+    path.lineTo(x - 0.855f * s, y + 0.06f * s)
     path.close()
     c.drawPath(path, p)
 }

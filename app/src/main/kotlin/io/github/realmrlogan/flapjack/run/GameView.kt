@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import io.github.realmrlogan.flapjack.Fonts
 import io.github.realmrlogan.flapjack.Palette
+import io.github.realmrlogan.flapjack.TEXT_OUTLINE
 import io.github.realmrlogan.flapjack.drawCoin
 import io.github.realmrlogan.flapjack.Cosmetic
 import io.github.realmrlogan.flapjack.Outfit
@@ -37,6 +38,7 @@ internal const val MENU_H_DP = 60
 private const val MENU_SIDE_DP = 180f // 32 margin + ~135 wide (icon + "Menu") + slack
 private const val MIN_UI = 0.9f       // UI never below 0.9 dp per design px unless it can't fit: HUD text ≥ ~23 dp
 private const val READY_TEXT = "Tap to fly"
+private val TILE_LABELS = arrayOf("SCORE", "COINS", "HIGH SCORE")
 
 /**
  * Screen px per design px for UI that needs [needW]×[needH] design px: the height scale (as on the 1280×800 design),
@@ -44,7 +46,7 @@ private const val READY_TEXT = "Tap to fly"
  */
 fun uiScale(w: Float, h: Float, needW: Float, needH: Float, floor: Float) = minOf(maxOf(h / 800f, floor), w / needW, h / needH)
 
-/** Run-over card: px per design px, and whether the two stat tiles are stacked (card 420×490 instead of 500×359). */
+/** Run-over card: px per design px, and whether the stat tiles are stacked (card 420×627 instead of 500×427). */
 class CardFit(val scale: Float, val stacked: Boolean)
 
 /**
@@ -52,13 +54,11 @@ class CardFit(val scale: Float, val stacked: Boolean)
  * Narrow portrait phones stack; short landscape screens stay side by side (stacking is taller).
  */
 fun fitCard(w: Float, h: Float, floor: Float): CardFit {
-    val side = uiScale(w, h, 540f, 400f, floor) // card 500 + margins
+    val side = uiScale(w, h, 540f, 445f, floor) // card 500×427 + margins and shadow
     if (side >= floor) return CardFit(side, false)
-    val stacked = uiScale(w, h, 460f, 530f, floor) // card 420×490 + margins and shadow
+    val stacked = uiScale(w, h, 460f, 667f, floor) // card 420×627 + margins and shadow
     return if (stacked > side) CardFit(stacked, true) else CardFit(side, false)
 }
-
-// Star dots from the design: x as a fraction of width, y and size in design px (800 tall).
 
 /**
  * Humble view: draws a [Run] and forwards taps. No bitmaps, no allocations per frame.
@@ -69,6 +69,7 @@ fun fitCard(w: Float, h: Float, floor: Float): CardFit {
 class GameView(
     c: Context,
     private val skin: Skin,
+    private val highScore: HighScore,
     private val onCoinsEarned: (coins: Int) -> Unit,
     private val onIdleChanged: (idle: Boolean) -> Unit,
 ) : View(c) {
@@ -82,6 +83,7 @@ class GameView(
     private val title = paint(Palette.WHITE, Fonts.displayBold, center = true)
     private val label = paint(Palette.MUTED, Fonts.bodyHeavy, center = true).apply { letterSpacing = 1.5f / 16 }
     private val stat = paint(Palette.WHITE, Fonts.displayBold, center = true)
+    private val best = paint(Palette.WHITE, Fonts.displayBold, center = true)
     private val again = paint(Palette.CORAL, Fonts.display, center = true)
     private val border = paint(Palette.LINE).apply { style = Paint.Style.STROKE }
     // Bonus coins: a pulsing gold ring and their value written on them (outlined so it reads on any coin skin).
@@ -97,7 +99,7 @@ class GameView(
     private val hills = arrayOf(RectF(), RectF(), RectF())
     private val pill = RectF()
     private val card = RectF()
-    private val tiles = arrayOf(RectF(), RectF())
+    private val tiles = arrayOf(RectF(), RectF(), RectF()) // score, coins, high score
 
     private lateinit var run: Run
     private var s = 1f
@@ -110,8 +112,11 @@ class GameView(
     private var readyBase = 0f
     private var hudBase = 0f
     private var titleBase = 0f
-    private val labelBase = FloatArray(2) // per tile
+    private val labelBase = FloatArray(3) // per tile
     private val statBase = FloatArray(2)
+    private var bestLabelX = 0f
+    private var bestX = 0f
+    private var bestBase = 0f
     private var againBase = 0f
 
     private var lastNs = 0L
@@ -125,6 +130,8 @@ class GameView(
     private var shownCoins = -1
     private var coinText = ""
     private var coinTextW = 0f
+    private var newBest = false
+    private var bestText = ""
     private var resultText = ""
     private var resultW = 0f
     private var idle = true
@@ -153,6 +160,7 @@ class GameView(
         title.textSize = 64 * cu
         label.textSize = (if (fit.stacked) 20 else 16) * cu // stacked: phone portrait, labels ≥ 16 dp
         stat.textSize = 56 * cu
+        best.textSize = (if (fit.stacked) 56 else 38) * cu
         again.textSize = 28 * cu
         border.strokeWidth = 2 * cu
         // Score / "Tap to fly" row: drops below the coin pill and Menu button when it would run into them.
@@ -162,35 +170,43 @@ class GameView(
         scoreBase = baseline(score, rowTop + 52 * u)
         readyBase = baseline(ready, rowTop + 52 * u)
         hudBase = baseline(hud, 51 * u)
-        // Result card stack (design top 170): padding 40, title 64, gap 28, tile (18 + 22 + 4 + 59 + 18), gap 28, line 34, padding 36.
-        // Stacked: card 420 wide, tiles 340 wide one above the other with gap 16, so the card is 490 tall.
+        // Result card stack: padding 40, title 64, gap 28, tile (18 + 22 + 4 + 59 + 18), gap 12, high score row 56, gap 28, line 34, padding 36.
+        // Stacked: card 420 wide, three tiles 340 wide one above the other with gap 16, so the card is 627 tall.
         if (fit.stacked) {
-            val top = maxOf(8 * d, nh / 2f - 250 * cu)
-            card.set(nw / 2f - 210 * cu, top, nw / 2f + 210 * cu, top + 490 * cu)
-            for (i in 0..1) tiles[i].set(card.left + 40 * cu, top + (134 + 137 * i) * cu, card.right - 40 * cu, top + (255 + 137 * i) * cu)
+            val top = maxOf(8 * d, nh / 2f - 318 * cu)
+            card.set(nw / 2f - 210 * cu, top, nw / 2f + 210 * cu, top + 627 * cu)
+            for (i in 0..2) {
+                tiles[i].set(card.left + 40 * cu, top + (134 + 137 * i) * cu, card.right - 40 * cu, top + (255 + 137 * i) * cu)
+                labelBase[i] = baseline(label, tiles[i].top + 29 * cu)
+            }
             scoreX = card.centerX()
             coinsX = scoreX
             titleBase = baseline(title, top + 74 * cu)
-            for (i in 0..1) {
-                labelBase[i] = baseline(label, tiles[i].top + 29 * cu)
-                statBase[i] = baseline(stat, tiles[i].top + 73.5f * cu)
-            }
+            for (i in 0..1) statBase[i] = baseline(stat, tiles[i].top + 73.5f * cu)
             resultCoinY = tiles[1].top + 73.5f * cu
-            againBase = baseline(again, top + 437 * cu)
+            bestLabelX = scoreX
+            bestX = scoreX
+            bestBase = baseline(best, tiles[2].top + 73.5f * cu)
+            againBase = baseline(again, top + 574 * cu)
         } else {
-            // Same spot as the design (top 170 of 800), pulled down to stay on screen when the card is scaled up.
-            val y0 = maxOf(8 * d, nh / 2f - 230 * cu) - 170 * cu
-            card.set(nw / 2f - 250 * cu, y0 + 170 * cu, nw / 2f + 250 * cu, y0 + 529 * cu)
-            // Two tiles 200 wide, gap 16, inside 40 padding.
+            // About where the design has it (top 170 of 800), pulled down to stay on screen when the card is scaled up.
+            val top = maxOf(8 * d, nh / 2f - 235 * cu)
+            card.set(nw / 2f - 250 * cu, top, nw / 2f + 250 * cu, top + 427 * cu)
+            // Two tiles 200 wide, gap 16, inside 42 padding, and a row as wide as both under them.
             val left = card.left + 42 * cu
-            for (i in 0..1) { val x = left + i * 216 * cu; tiles[i].set(x, y0 + 304 * cu, x + 200 * cu, y0 + 425 * cu) }
+            for (i in 0..1) { val x = left + i * 216 * cu; tiles[i].set(x, top + 134 * cu, x + 200 * cu, top + 255 * cu) }
+            tiles[2].set(left, top + 267 * cu, left + 416 * cu, top + 323 * cu)
             scoreX = left + 100 * cu
             coinsX = left + 316 * cu
-            titleBase = baseline(title, y0 + 244 * cu)
-            labelBase.fill(baseline(label, y0 + 333 * cu))
-            statBase.fill(baseline(stat, y0 + 377.5f * cu))
-            resultCoinY = y0 + 377.5f * cu
-            againBase = baseline(again, y0 + 470 * cu)
+            titleBase = baseline(title, top + 74 * cu)
+            labelBase.fill(baseline(label, top + 163 * cu))
+            labelBase[2] = baseline(label, tiles[2].centerY())
+            statBase.fill(baseline(stat, top + 207.5f * cu))
+            resultCoinY = top + 207.5f * cu
+            bestLabelX = scoreX // label under SCORE, number under COINS
+            bestX = coinsX
+            bestBase = baseline(best, tiles[2].centerY())
+            againBase = baseline(again, top + 370 * cu)
         }
         shownCoins = -1 // re-measure at the new text size
         if (resultText.isNotEmpty()) resultW = stat.measureText(resultText)
@@ -247,6 +263,8 @@ class GameView(
         if (wasPlaying && run.phase == Phase.DEAD) {
             resultText = "+${run.coins}"
             resultW = stat.measureText(resultText)
+            newBest = highScore.record(run.score)
+            bestText = highScore.best.toString()
             bank()
         }
 
@@ -322,14 +340,14 @@ class GameView(
         // Coin pill: padding 8/18/8/10, coin 30, gap 10.
         pill.set(32 * u, 28 * u, 100 * u + coinTextW, 74 * u)
         fill.color = Palette.INK
-        fill.alpha = 184 // 72%
+        fill.alpha = 230 // 90%: the count reads on any sky
         c.drawRoundRect(pill, pill.height() / 2, pill.height() / 2, fill)
         fill.alpha = 255
         drawCoin(c, 57 * u, 51 * u, 15 * u, skin.coin, fill)
         c.drawText(coinText, 82 * u, hudBase, hud)
 
-        if (r.phase == Phase.READY || r.phase == Phase.PAUSED) shadowed(c, READY_TEXT, w / 2, readyBase, ready)
-        else shadowed(c, scoreText, w / 2, scoreBase, score)
+        if (r.phase == Phase.READY || r.phase == Phase.PAUSED) outlined(c, READY_TEXT, w / 2, readyBase, ready)
+        else outlined(c, scoreText, w / 2, scoreBase, score)
     }
 
     private fun result(c: Canvas, w: Float) {
@@ -343,12 +361,15 @@ class GameView(
         c.drawRoundRect(card, k, k, fill)
         c.drawRoundRect(card, k, k, border)
 
-        c.drawText("Bonk!", w / 2, titleBase, title)
-        for (i in 0..1) {
+        title.color = if (newBest) Palette.SUN else Palette.WHITE
+        c.drawText(if (newBest) "New best!" else "Bonk!", w / 2, titleBase, title)
+        for (i in 0..2) {
             fill.color = Palette.INK
             c.drawRoundRect(tiles[i], 22 * cu, 22 * cu, fill)
-            c.drawText(if (i == 0) "SCORE" else "COINS", tiles[i].centerX(), labelBase[i], label)
+            c.drawText(TILE_LABELS[i], if (i == 2) bestLabelX else tiles[i].centerX(), labelBase[i], label)
         }
+        best.color = title.color
+        c.drawText(bestText, bestX, bestBase, best)
         stat.color = Palette.WHITE
         c.drawText(scoreText, scoreX, statBase[0], stat)
         // Coin icon 34 + gap 10 + "+n", centred as a group.
@@ -360,10 +381,18 @@ class GameView(
         c.drawText("Tap anywhere to fly again", w / 2, againBase, again)
     }
 
-    /** Text with a solid ink drop shadow 6 design px down (no setShadowLayer: it's slow). */
-    private fun shadowed(c: Canvas, text: String, x: Float, y: Float, p: Paint) {
+    /**
+     * White text with an ink outline and a solid drop shadow 6 design px down, so it reads on any sky, cloud or pillar
+     * (no setShadowLayer: it's slow).
+     */
+    private fun outlined(c: Canvas, text: String, x: Float, y: Float, p: Paint) {
         p.color = Palette.INK
+        p.style = Paint.Style.STROKE
+        p.strokeJoin = Paint.Join.ROUND
+        p.strokeWidth = TEXT_OUTLINE * p.textSize
         c.drawText(text, x, y + 6 * u, p)
+        c.drawText(text, x, y, p)
+        p.style = Paint.Style.FILL
         p.color = Palette.WHITE
         c.drawText(text, x, y, p)
     }

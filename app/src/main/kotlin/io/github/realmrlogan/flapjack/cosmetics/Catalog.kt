@@ -13,7 +13,8 @@ import io.github.realmrlogan.flapjack.BeakShape
 
 /**
  * Every cosmetic, one list per slot (CatalogBodies.kt, CatalogHats.kt, ...). In each list the first item is
- * free and is the default. Ids are saved in players' profiles: never change or reuse one.
+ * free and is the default. Every list has the same prices, item by item, rising from a few minutes' play for the
+ * first to about half an hour of good flying for the last (a good player collects roughly 25 coins a minute). Ids are saved in players' profiles: never change or reuse one.
  */
 object Catalog {
     val all: List<Cosmetic> = BODIES + EYES + BEAKS + WINGS + HATS + BACKGROUNDS + COINS + OBSTACLES

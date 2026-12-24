@@ -222,7 +222,7 @@ class CosmeticsActivity : FlapjackActivity() {
 
     /** Brings coins, preview, button and tiles in line with the shop and the selection. */
     private fun refresh() {
-        wallet.show(shop.coins)
+        wallet.show(shop.coins, shop.equipped(Slot.COIN))
         val body = shop.equipped(Slot.BODY)
         for (s in Slot.entries) icons[s.ordinal].show(shop.equipped(s), body) // tabs show what's worn
         scene.show { s -> if (s == selected.slot) selected else shop.equipped(s) }
