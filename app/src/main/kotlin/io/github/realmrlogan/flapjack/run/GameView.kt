@@ -293,7 +293,7 @@ class GameView(
             val x = r.px[i]
             val top = r.gapTop[i]
             drawPillarDown(c, x, r.pipeW, 0f, top, capH, skin.obstacle, fill)
-            drawPillarUp(c, x, r.pipeW, top + r.gap, r.groundY, capH, skin.obstacle, fill)
+            drawPillarUp(c, x, r.pipeW, top + r.gap[i], r.groundY, capH, skin.obstacle, fill)
             if (!r.coinTaken[i]) drawGameCoin(c, r, i)
         }
         fill.color = Palette.LINE
