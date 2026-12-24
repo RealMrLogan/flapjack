@@ -195,3 +195,68 @@ class RunPauseTest {
         for (j in 1 until r.n) assertTrue(r.px[j] > r.px[j - 1]) // still in order, so recycling stays even
     }
 }
+
+class RunEasingTest {
+    private val w = 1280f
+    private val h = 800f
+
+    private class Pipe(val gap: Float, val spacing: Float)
+
+    /** Flies [r] through the middle of every opening until [count] pipes have been passed, noting each as it is passed. */
+    private fun fly(r: Run, count: Int): List<Pipe> {
+        val seen = ArrayList<Pipe>()
+        r.tap()
+        while (r.score < count) {
+            val next = (0 until r.n).filter { r.px[it] + r.pipeW + r.radius >= r.birdX }.minBy { r.px[it] }
+            if (r.birdY > r.gapTop[next] + r.gap[next] - r.radius * 2.2f && r.vel > 0f) r.tap()
+            val x = r.px.copyOf()
+            val score = r.score
+            r.step(1 / 120f)
+            assertEquals("crashed after $score", Phase.PLAYING, r.phase)
+            for (i in 0 until r.n) if (r.px[i] > x[i]) assertTrue("popped up on screen", r.px[i] >= r.w)
+            if (r.score > score) {
+                val i = (0 until r.n).filter { r.px[it] + r.pipeW < r.birdX }.maxBy { r.px[it] }
+                val after = (0 until r.n).filter { r.px[it] > r.px[i] }.minOf { r.px[it] }
+                seen += Pipe(r.gap[i] / r.h, (after - r.px[i]) / r.h)
+            }
+        }
+        return seen
+    }
+
+    @Test fun startsRoomyTightensAndThenHolds() {
+        val pipes = fly(Run(w, h, Random(1)), EASE_PIPES + 20)
+        assertEquals(0.36f, pipes.first().gap, 1e-3f)
+        assertEquals(0.8f, pipes.first().spacing, 1e-3f)
+        for ((a, b) in pipes.zipWithNext().take(EASE_PIPES)) {
+            assertTrue(b.gap < a.gap)
+            assertTrue(b.spacing < a.spacing)
+        }
+        for (p in pipes.drop(EASE_PIPES)) {
+            assertEquals(0.27f, p.gap, 1e-3f)
+            assertEquals(0.6f, p.spacing, 1e-3f)
+        }
+    }
+
+    @Test fun pipesNeverPopUpOnScreenOnWidePhones() { fly(Run(2400f, 1080f, Random(3)), EASE_PIPES + 20) }
+
+    @Test fun aNewRunIsRoomyAgain() {
+        val r = Run(w, h, Random(1))
+        fly(r, EASE_PIPES + 5)
+        while (r.phase != Phase.DEAD) r.step(1 / 60f)
+        r.step(RESTART_DELAY_S)
+        r.tap()
+        assertEquals(0.36f * h, r.gap[0], 1e-2f)
+    }
+
+    @Test fun rotationKeepsHowTightItIs() {
+        val old = Run(w, h, Random(1))
+        fly(old, 10)
+        for (size in listOf(800f to 1280f, 2400f to 1080f)) {
+            val r = Run(size.first, size.second, Random(2))
+            r.continueFrom(old)
+            val gaps = r.gap.map { it / r.h }
+            for ((a, b) in gaps.zipWithNext()) assertEquals(0.09f / EASE_PIPES, a - b, 1e-4f) // one even step per pipe
+            for (j in 1 until r.n) assertEquals(r.px[j - 1] + r.spacing[j - 1], r.px[j], 0.1f)
+        }
+    }
+}

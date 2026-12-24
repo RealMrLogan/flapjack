@@ -9,12 +9,20 @@ import kotlin.random.Random
 private const val GRAVITY = 2.6f
 private const val FLAP = -0.75f
 private const val SPEED = 0.35f
-private const val GAP = 0.27f
 private const val PIPE_W = 0.15f
-private const val SPACING = 0.6f
 private const val RADIUS = 0.028f
 private const val COIN_R = 0.022f
 private const val GROUND = 0.88f
+
+// A run starts roomy and tightens evenly, pillar by pillar, until EASE_PIPES have gone by; then it stays put.
+private const val GAP_START = 0.36f     // opening to fly through
+private const val GAP_END = 0.27f
+private const val SPACING_START = 0.8f  // from one pillar to the next
+private const val SPACING_END = 0.6f
+const val EASE_PIPES = 30
+
+/** From [start] at a run's first pillar to [end] at pillar number [EASE_PIPES] and every one after it. */
+private fun eased(start: Float, end: Float, pipe: Int) = start + (end - start) * minOf(1f, pipe / EASE_PIPES.toFloat())
 
 // Look only, never gameplay: the wing beat after each tap, and the hat drifting up off the head while falling.
 const val FLAP_S = 0.22f          // one wing beat
@@ -49,19 +57,20 @@ enum class Phase { READY, PLAYING, PAUSED, DEAD } // PAUSED: mid-run, waiting fo
 class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) {
     val radius = RADIUS * h
     val pipeW = PIPE_W * h
-    val gap = GAP * h
     val groundY = GROUND * h
     val coinR = COIN_R * h
-    private val spacing = SPACING * h
 
-    /** Enough slots that a recycled pipe always reappears off the right edge, even on 20:9 landscape phones. */
-    val n = ceil(w / spacing).toInt() + 2
+    /** Enough slots, even at the tightest spacing, that a recycled pipe always reappears off the right edge of 20:9 landscape phones. */
+    val n = ceil(w / (SPACING_END * h)).toInt() + 2
     val px = FloatArray(n)
     val gapTop = FloatArray(n)
+    val gap = FloatArray(n)
+    val spacing = FloatArray(n) // from this pipe to the next
     val coinY = FloatArray(n)
     val coinTaken = BooleanArray(n)
     val coinValue = IntArray(n)
     private val passed = BooleanArray(n)
+    private var spawned = 0 // pipes made this run; sets how tight the next one is
 
     val birdX = w * 0.3f
     var birdY = 0f; private set
@@ -83,7 +92,7 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
 
     init { reset() }
 
-    fun coinX(i: Int) = px[i] + (pipeW + spacing) / 2
+    fun coinX(i: Int) = px[i] + (pipeW + spacing[i]) / 2
     fun coinRadius(i: Int) = coinR * coinScale(coinValue[i])
 
     fun tap() {
@@ -115,10 +124,12 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
         for (j in 0 until m) {
             val i = order[j]
             px[j] = birdX + (old.px[i] - old.birdX) * k
-            gapTop[j] = old.gapTop[i] * k; coinY[j] = old.coinY[i] * k
+            gapTop[j] = old.gapTop[i] * k; gap[j] = old.gap[i] * k; spacing[j] = old.spacing[i] * k
+            coinY[j] = old.coinY[i] * k
             coinTaken[j] = old.coinTaken[i]; coinValue[j] = old.coinValue[i]; passed[j] = old.passed[i]
         }
-        for (j in m until n) respawn(j, px[j - 1] + spacing)
+        spawned = old.spawned - (old.n - m) // pipes that didn't fit here come round again
+        for (j in m until n) respawnAfterPrevious(j)
     }
 
     fun step(dt: Float) {
@@ -141,12 +152,12 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
             die()
             return
         }
+        for (i in 0 until n) px[i] -= SPEED * h * dt // all of them first: a recycled pipe is placed after another
         for (i in 0 until n) {
-            px[i] -= SPEED * h * dt
-            if (px[i] + spacing < 0) respawn(i, px[i] + n * spacing) // pipe and its coin both off-screen
+            if (px[i] + spacing[i] < 0) respawnAfterPrevious(i) // pipe and its coin both off-screen
             if (!coinTaken[i] && overlaps(birdX, birdY, radius, coinX(i), coinY[i], coinRadius(i))) { coinTaken[i] = true; coins += coinValue[i] }
-            if (hits(birdX, birdY, radius, px[i], pipeW, gapTop[i], gapTop[i] + gap)) {
-                contact(birdX, birdY, px[i], pipeW, gapTop[i], gapTop[i] + gap, hit)
+            if (hits(birdX, birdY, radius, px[i], pipeW, gapTop[i], gapTop[i] + gap[i])) {
+                contact(birdX, birdY, px[i], pipeW, gapTop[i], gapTop[i] + gap[i], hit)
                 die()
                 return
             }
@@ -162,12 +173,24 @@ class Run(val w: Float, val h: Float, private val rnd: Random = Random.Default) 
     private fun reset() {
         phase = Phase.READY; score = 0; coins = 0; paid = 0; sinceDeath = 0f
         birdY = h * 0.45f; vel = 0f; sinceFlap = FLAP_S; hatLift = 0f; tiltDeg = 0f
-        for (i in 0 until n) respawn(i, w + h * 0.3f + i * spacing)
+        spawned = 0
+        respawn(0, w + h * 0.3f)
+        for (i in 1 until n) respawnAfterPrevious(i)
+    }
+
+    /** Slots are always in screen order, wrapping round, so the pipe before slot [i] is the farthest one. */
+    private fun respawnAfterPrevious(i: Int) {
+        val last = (i + n - 1) % n
+        respawn(i, px[last] + spacing[last])
     }
 
     private fun respawn(i: Int, x: Float) {
         px[i] = x; passed[i] = false; coinTaken[i] = false
-        gapTop[i] = h * (0.12f + rnd.nextFloat() * (GROUND - 0.24f - GAP))
+        val open = eased(GAP_START, GAP_END, spawned)
+        gap[i] = open * h
+        spacing[i] = eased(SPACING_START, SPACING_END, spawned) * h
+        spawned++
+        gapTop[i] = h * (0.12f + rnd.nextFloat() * (GROUND - 0.24f - open))
         coinY[i] = h * (0.2f + rnd.nextFloat() * (GROUND - 0.4f))
         coinValue[i] = coinValueFor(rnd.nextFloat())
     }
